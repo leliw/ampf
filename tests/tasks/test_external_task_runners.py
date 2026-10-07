@@ -25,7 +25,7 @@ from ampf.testing import ApiTestClient
 
 
 class MyTaskCreate(BaseModel):
-    name: str | None = None
+    type: str
     value: int | None = None
 
 
@@ -102,6 +102,7 @@ def main_app(app_config: AppConfig) -> FastAPI:
         storage = dc.get(BaseAsyncStorage[MyTask])
         task_runner = dc.get(TaskRunner)
         task = MyTask.create(data)
+        task.schedule()
         await storage.create(task)
         await task_runner.run_async("external_service", task)  # <--- Runs external service
         return task
@@ -182,12 +183,12 @@ async def external_service_mock(app: FastAPI):
 async def test_run_task_by_endpoint(client: ApiTestClient, external_service_mock):
     # Given: An application and registered external service processor
     # When: Call POST endpoint with initial Task value
-    task = client.post_typed("/api/tasks", 201, MyTask, json=MyTaskCreate(name="test"))
+    task = client.post_typed("/api/tasks", 201, MyTask, json=MyTaskCreate(type="test"))
     # And: Wait for end of the process
     while task.status in [TaskStatus.PENDING, TaskStatus.RUNNING]:
         await asyncio.sleep(0.1)
         task = client.get_typed(f"/api/tasks/{task.id}", 200, MyTask)
     # Then: Task is processed by external service and response is saved in storage
     assert task.status == TaskStatus.COMPLETED
-    assert task.name == "test"
+    assert task.type == "test"
     assert task.value == 1

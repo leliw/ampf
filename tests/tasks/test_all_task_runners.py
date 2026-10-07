@@ -25,7 +25,7 @@ from ampf.testing import ApiTestClient
 
 
 class MyTaskCreate(BaseModel):
-    name: str | None = None
+    type: str
     value: int | None = None
 
 
@@ -57,7 +57,7 @@ class AppState(TasksAppState):
         if config.task_runner.startswith("Pubsub"):
             factory = GcpAsyncFactory()  # Required by PubsubRunner
         else:
-            factory = InMemoryAsyncFactory() # Is faster
+            factory = InMemoryAsyncFactory()  # Is faster
         return cls(config=config, factory=factory)
 
 
@@ -67,7 +67,7 @@ def lifespan(app_config: AppConfig):
     TaskRegistry.clear_tasks()
     app_state = AppState.create(app_config)
     DependencyRegistry.add_all(app_state)
-    DependencyRegistry.add(app_state, TasksAppState) # <--- Required for get_dependency_container() for TaskRunner
+    DependencyRegistry.add(app_state, TasksAppState)  # <--- Required for get_dependency_container() for TaskRunner
 
     @asynccontextmanager
     async def _lifespan(app: FastAPI):
@@ -108,6 +108,7 @@ def main_app(app_config: AppConfig) -> FastAPI:
         storage = dc.get(BaseAsyncStorage[MyTask])
         task_runner = dc.get(TaskRunner)
         task = MyTask.create(data)
+        task.schedule()
         await storage.create(task)
         await task_runner.run_async("processor", task)  # <--- Runs processor in background
         return task
@@ -151,12 +152,12 @@ def client(app: FastAPI):
 async def test_run_task_by_endpoint(client: ApiTestClient, log):
     # Given: An application and registered processor
     # When: Call POST endpoint with initial Task value
-    task = client.post_typed("/api/tasks", 201, MyTask, json=MyTaskCreate(name="test"))
+    task = client.post_typed("/api/tasks", 201, MyTask, json=MyTaskCreate(type="test"))
     # And: Wait for end of the process
     while task.status in [TaskStatus.PENDING, TaskStatus.RUNNING]:
         await asyncio.sleep(0.1)
         task = client.get_typed(f"/api/tasks/{task.id}", 200, MyTask)
     # Then: Task is processed
     assert task.status == TaskStatus.COMPLETED
-    assert task.name == "test"
+    assert task.type == "test"
     assert task.value == 1
