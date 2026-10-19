@@ -4,7 +4,7 @@ from typing import Self
 
 from ampf.base import BaseAsyncCollectionStorage
 from ampf.tasks import TaskRunner, TaskStatus
-from ampf.tasks.base_task import BaseTask, TaskPatch
+from ampf.tasks.base_task_model import BaseTask, TaskPatch
 
 from .job_model import BaseJobCtx
 

@@ -2,7 +2,7 @@ from abc import ABC
 
 from pydantic import Field
 
-from ampf.tasks.base_task import BaseTask
+from ampf.tasks.base_task_model import BaseTask
 
 
 class BaseJobCtx(BaseTask, ABC):

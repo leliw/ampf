@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from ampf.dependency.dependency_registry import DependencyRegistry
 
-from .task_model import ProcessorDefinition, SyncOrAsyncCallable, TaskRunner
+from .task_runner_model import ProcessorDefinition, SyncOrAsyncCallable, TaskRunner
 
 _log = logging.getLogger(__name__)
 

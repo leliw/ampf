@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Self
+from typing import Protocol, Self
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
@@ -16,6 +16,11 @@ class TaskStatus(StrEnum):
     def is_finished(self) -> bool:
         return self not in {TaskStatus.PENDING, TaskStatus.RUNNING}
 
+class TaskStatusException(Exception): ...
+
+class TaskCreate(BaseModel):
+    type: str
+
 
 class TaskPatch(BaseModel):
     status: TaskStatus | None = None
@@ -25,7 +30,39 @@ class TaskPatch(BaseModel):
     finished_at: datetime | None = None
 
 
-class BaseTask(BaseModel):
+TaskUpdate = TaskPatch
+
+
+class TaskFieldsProtocol(Protocol):
+    status: TaskStatus | None = None
+    error_message: str | None = None
+    scheduled_at: datetime | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class TaskMixin:
+    def is_finished(self: TaskFieldsProtocol) -> bool:
+        return False if not self.status else self.status.is_finished()
+
+    def schedule(self: TaskFieldsProtocol) -> TaskPatch:
+        self.scheduled_at = datetime.now(UTC)
+        self.status = TaskStatus.PENDING
+        return TaskPatch(scheduled_at=self.scheduled_at, status=self.status)
+
+    def start(self: TaskFieldsProtocol) -> TaskPatch:
+        self.started_at = datetime.now(UTC)
+        self.status = TaskStatus.RUNNING
+        return TaskPatch(started_at=self.started_at, status=self.status)
+
+    def finish(self: TaskFieldsProtocol, error_message: str | None = None) -> TaskPatch:
+        self.finished_at = datetime.now(UTC)
+        self.status = TaskStatus.COMPLETED if error_message is None else TaskStatus.FAILED
+        self.error_message = error_message
+        return TaskPatch(finished_at=self.finished_at, status=self.status, error_message=self.error_message)
+
+
+class BaseTask(BaseModel, TaskMixin):
     """Base class for all tasks run in background."""
 
     id: UUID = Field(default_factory=uuid4)
@@ -46,25 +83,6 @@ class BaseTask(BaseModel):
         if not isinstance(other, BaseTask):
             return NotImplemented
         return self.id == other.id
-
-    def is_finished(self) -> bool:
-        return False if not self.status else self.status.is_finished()
-
-    def schedule(self) -> TaskPatch:
-        self.scheduled_at = datetime.now(UTC)
-        self.status = TaskStatus.PENDING
-        return TaskPatch(scheduled_at=self.scheduled_at, status=self.status)
-
-    def start(self) -> TaskPatch:
-        self.started_at = datetime.now(UTC)
-        self.status = TaskStatus.RUNNING
-        return TaskPatch(started_at=self.started_at, status=self.status)
-
-    def finish(self, error_message: str | None = None) -> TaskPatch:
-        self.finished_at = datetime.now(UTC)
-        self.status = TaskStatus.COMPLETED if error_message is None else TaskStatus.FAILED
-        self.error_message = error_message
-        return TaskPatch(finished_at=self.finished_at, status=self.status, error_message=self.error_message)
 
 
 class TaskHeader(BaseModel):
