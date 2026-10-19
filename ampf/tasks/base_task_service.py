@@ -26,6 +26,12 @@ class BaseTaskService[R: BaseTask, H: BaseModel, C: BaseModel, U: TaskUpdate](CR
         await self.update(task.id, task.start())
         return task
 
-    async def finish(self, task: R, error_message: str | None = None) -> R:
-        await self.update(task.id, task.finish(error_message))
-        return task
+    async def finish(self, task: R, error_message: str | None = None, result: BaseModel | None = None) -> R:
+        status_patch = task.finish(error_message)
+
+        if result is not None:
+            result_patch = result.model_dump(exclude_unset=True)
+            result_patch.update(status_patch.model_dump(exclude_unset=True))
+            status_patch = result_patch
+
+        return await self.update(task.id, status_patch)
