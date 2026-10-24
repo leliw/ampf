@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import date, datetime
 from types import UnionType
 from typing import Annotated, Literal, Self, Union, get_args, get_origin
@@ -6,7 +7,18 @@ from pydantic import AnyUrl, BaseModel, Field
 from pydantic.fields import FieldInfo
 from pydantic_core import Url
 
+from .dynamic_form_model import FieldDefinition, FormDefinition
+
 ColumnType = Literal["text", "textarea", "number", "date", "select", "radio", "checkbox", "url"]
+
+
+@dataclass(frozen=True)
+class TableConfig:
+    version: int | None = None
+    title: str | None = None
+    icon: str | None = None
+    actions: list[str] | None = None
+    hidden_columns: tuple[str, ...] = ()
 
 
 class ColumnDefinition(BaseModel):
@@ -14,6 +26,12 @@ class ColumnDefinition(BaseModel):
     label: str
     type: ColumnType = "text"
     sortable: bool = True
+
+    @classmethod
+    def from_form_field(cls, form_field: FieldDefinition) -> Self:
+        if form_field.type == "group":
+            raise ValueError("Group fields cannot be used as table columns.")
+        return cls(key=form_field.key, label=form_field.label, type=form_field.type)
 
     @classmethod
     def from_field_info(cls, key: str, field_info: FieldInfo) -> Self:
@@ -51,3 +69,48 @@ class TableDefinition(BaseModel):
     icon: str | None = None
     actions: list[str] = Field(default_factory=lambda: ["add", "edit", "delete"])
     columns: list[ColumnDefinition]
+
+    @classmethod
+    def from_form_definition(
+        cls,
+        form: FormDefinition,
+        version: int | None = None,
+        title: str | None = None,
+        icon: str | None = None,
+        actions: list[str] | None = None,
+    ) -> Self:
+
+        columns = [ColumnDefinition.from_form_field(f) for f in form.fields if f.type != "group"]
+        return cls(
+            version=version if version is not None else form.version,
+            title=title if title is not None else form.title,
+            icon=icon,
+            actions=actions if actions is not None else ["add", "edit", "delete"],
+            columns=columns,
+        )
+
+    @classmethod
+    def from_pydantic_model(
+        cls,
+        model: type[BaseModel],
+        version: int | None = None,
+        title: str | None = None,
+        icon: str | None = None,
+        actions: list[str] | None = None,
+    ) -> Self:
+        config: TableConfig = getattr(model, "__table_config__", TableConfig())
+        fields = [
+            ColumnDefinition.from_field_info(k, v)
+            for k, v in model.model_fields.items()
+            if k not in config.hidden_columns
+        ]
+        if actions is None:
+            actions = config.actions if config.actions is not None else ["add", "edit", "delete"]
+        return cls(
+            version=version if version is not None else config.version,
+            title=title if title is not None else config.title or model.__name__,
+            # css_class=css_class if css_class is not None else config.css_class,
+            icon=icon if icon is not None else config.icon,
+            actions=actions,
+            columns=fields,
+        )
