@@ -260,7 +260,7 @@ def test_from_pydantic_model_uses_defaults_and_preserves_field_order() -> None:
 
     # Then: Defaults and the model field order are preserved.
     assert result.version == 1
-    assert result.title == "Profile"
+    assert result.record_label == "Profile"
     assert result.css_class is None
     assert [field.key for field in result.fields] == ["name", "address"]
 
@@ -270,7 +270,7 @@ def test_from_pydantic_model_uses_model_configuration() -> None:
     class ConfiguredProfile(Profile):
         __form_config__ = FormConfig(
             version=3,
-            title="Profile form",
+            record_label="Profile form",
             css_class="compact",
         )
 
@@ -279,7 +279,7 @@ def test_from_pydantic_model_uses_model_configuration() -> None:
 
     # Then: Model configuration supplies the form metadata.
     assert result.version == 3
-    assert result.title == "Profile form"
+    assert result.record_label == "Profile form"
     assert result.css_class == "compact"
 
 
@@ -288,7 +288,7 @@ def test_from_pydantic_model_explicit_arguments_override_configuration() -> None
     class ConfiguredProfile(Profile):
         __form_config__ = FormConfig(
             version=3,
-            title="Profile form",
+            record_label="Profile form",
             css_class="compact",
         )
 
@@ -302,7 +302,7 @@ def test_from_pydantic_model_explicit_arguments_override_configuration() -> None
 
     # Then: Explicit arguments take precedence over model configuration.
     assert result.version == 0
-    assert result.title == ""
+    assert result.record_label == ""
     assert result.css_class == ""
 
 

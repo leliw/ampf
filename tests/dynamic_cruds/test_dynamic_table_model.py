@@ -207,7 +207,7 @@ def test_table_definition_actions_are_not_shared_between_instances():
 def _make_form() -> FormDefinition:
     return FormDefinition(
         version=2,
-        title="Sample form",
+        record_label="Sample form",
         fields=[
             FieldDefinition(key="name", label="Name", type="text"),
             FieldDefinition(key="age", label="Age", type="number"),
@@ -271,7 +271,8 @@ def test_from_form_field_rejects_group():
 def test_from_form_definition_skips_groups_and_preserves_column_order():
     # Given: A form containing a group between two ordinary fields.
     form = FormDefinition(
-        title="X",
+        version=1,
+        record_label="X",
         fields=[
             FieldDefinition(key="name", label="Name", type="text"),
             FieldDefinition(key="details", label="Details", type="group"),
@@ -337,7 +338,8 @@ def test_from_form_definition_preserves_empty_actions():
 def test_from_form_definition_with_only_groups_has_no_columns():
     # Given: A form containing only group fields.
     form = FormDefinition(
-        title="X",
+        version=1,
+        record_label="X",
         fields=[
             FieldDefinition(key="first", label="First group", type="group"),
             FieldDefinition(key="second", label="Second group", type="group"),

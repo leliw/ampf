@@ -16,8 +16,11 @@ ColumnType = Literal["text", "textarea", "number", "date", "select", "radio", "c
 class TableConfig:
     version: int | None = None
     title: str | None = None
+    css_class: str | None = None
     icon: str | None = None
     actions: list[str] | None = None
+    record_label: str | None = None
+    record_title_template: str | None = None
     hidden_columns: tuple[str, ...] = ()
 
 
@@ -66,8 +69,11 @@ class ColumnDefinition(BaseModel):
 class TableDefinition(BaseModel):
     version: int | None = None
     title: str | None = None
+    css_class: str | None = None
     icon: str | None = None
     actions: list[str] = Field(default_factory=lambda: ["add", "edit", "delete"])
+    record_label: str | None = None
+    record_title_template: str | None = None
     columns: list[ColumnDefinition]
 
     @classmethod
@@ -79,11 +85,10 @@ class TableDefinition(BaseModel):
         icon: str | None = None,
         actions: list[str] | None = None,
     ) -> Self:
-
         columns = [ColumnDefinition.from_form_field(f) for f in form.fields if f.type != "group"]
         return cls(
             version=version if version is not None else form.version,
-            title=title if title is not None else form.title,
+            title=title if title is not None else form.record_label,
             icon=icon,
             actions=actions if actions is not None else ["add", "edit", "delete"],
             columns=columns,
@@ -109,8 +114,10 @@ class TableDefinition(BaseModel):
         return cls(
             version=version if version is not None else config.version,
             title=title if title is not None else config.title or model.__name__,
-            # css_class=css_class if css_class is not None else config.css_class,
+            css_class=config.css_class,
             icon=icon if icon is not None else config.icon,
             actions=actions,
+            record_label=config.record_label or model.__name__,
+            record_title_template=config.record_title_template,
             columns=fields,
         )
