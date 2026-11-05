@@ -41,6 +41,10 @@ locals {
     EXTERNAL_SERVICE_REQUESTS_TOPIC         = local.pubsub_topics["EXTERNAL_SERVICE_REQUESTS_TOPIC"].topic_name
     EXTERNAL_SERVICE_RESPONSES_TOPIC        = local.pubsub_topics["EXTERNAL_SERVICE_RESPONSES_TOPIC"].topic_name
     EXTERNAL_SERVICE_RESPONSES_SUBSCRIPTION = "${local.pubsub_topics["EXTERNAL_SERVICE_RESPONSES_TOPIC"].topic_name}-sub"
+
+    COSMOS_ENDPOINT     = module.db.endpoint
+    COSMOS_KEY          = module.db.primary_key
+    COSMOS_DATABASE     = module.db.database_name
   }
 }
 
