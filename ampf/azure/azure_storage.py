@@ -1,5 +1,5 @@
-from collections.abc import Callable, Iterable
-from typing import Any, override
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any, cast, override
 
 from azure.cosmos import ContainerProxy, DatabaseProxy, PartitionKey
 from azure.cosmos.exceptions import CosmosResourceExistsError, CosmosResourceNotFoundError
@@ -129,6 +129,43 @@ class AzureStorage[T: BaseModel | VersionedBaseModel](BaseStorage[T]):
             self.container.delete_item(item=key, partition_key=key)
         except CosmosResourceNotFoundError as exc:
             raise KeyError(key) from exc
+
+    @override
+    def get_all(self, sort: Any = None) -> Iterator[T]:
+        if sort is not None:
+            raise NotImplementedError("Sorting is not implemented by this adapter")
+        rows = self.container.query_items(query="SELECT VALUE c FROM c", enable_cross_partition_query=True)
+        for data in rows:
+            yield self.from_storage(data)
+
+    @override
+    def key_exists(self, needle: Any) -> bool:
+        key = self._normalize_key(needle)
+        try:
+            self.container.read_item(item=key, partition_key=key)
+        except CosmosResourceNotFoundError:
+            return False
+
+        return True
+
+    @override
+    def count(self) -> int:
+        rows = self.container.query_items(query="SELECT VALUE COUNT(1) FROM c", enable_cross_partition_query=True)
+        return cast(int, next(iter(rows), 0))
+
+    @override
+    def is_empty(self) -> bool:
+        rows = self.container.query_items(query="SELECT TOP 1 VALUE c.id FROM c", enable_cross_partition_query=True)
+        return next(iter(rows), None) is None
+
+    @override
+    def drop(self) -> None:
+        for key in list(self.keys()):
+            try:
+                self.delete(key)
+            except KeyError:
+                # Another process may already have deleted this document.
+                pass
 
     @override
     def where(self, field: str, op: OP, value: Any) -> BaseQuery[T]:
