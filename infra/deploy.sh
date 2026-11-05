@@ -12,7 +12,7 @@ terraform apply \
     -var="environment=${ENVIRONMENT}" \
     -var-file="${ENV_DIR}/terraform.tfvars"
 
-if [ "$ENVIRONMENT" = "local" ] || [ "$ENVIRONMENT" = "it" ] || [ "$ENVIRONMENT" = "dev" ]; then
+if [ "$ENVIRONMENT" = "lcl" ] || [ "$ENVIRONMENT" = "int" ] || [ "$ENVIRONMENT" = "dev" ]; then
   mkdir -p ${ENV_DIR}
   terraform output --raw env_file > "${ENV_DIR}/.env.app"
   terraform output --raw service_account_key > "${ENV_DIR}/.gcp_credentials.json"
