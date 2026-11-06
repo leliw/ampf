@@ -15,4 +15,5 @@ output "env_file" {
     ],
     [""]
   ))
+  sensitive = true
 }

@@ -18,9 +18,9 @@ class AppConfig(BaseSettings):
 
 @pytest.fixture(scope="session")
 def config():
-    load_dotenv("./infra/env/it/.env.app")
+    load_dotenv("./infra/env/int/.env.app")
     cred = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "")
-    os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = os.path.abspath("./infra/env/it/.gcp_credentials.json")
+    os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = os.path.abspath("./infra/env/int/.gcp_credentials.json")
     yield AppConfig()  # pyright: ignore[reportCallIssue]
     os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = cred
 
