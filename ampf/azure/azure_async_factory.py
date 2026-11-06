@@ -1,16 +1,19 @@
 from collections.abc import Callable
-from typing import override
+from typing import TYPE_CHECKING, override
 
-from azure.cosmos.aio import CosmosClient, DatabaseProxy
 from pydantic import BaseModel
 
 from ampf.base import BaseBlobMetadata
 from ampf.base.base_async_blob_storage import BaseAsyncBlobStorage
 from ampf.base.base_async_factory import BaseAsyncFactory
 
-from .azure_async_storage import AzureAsyncStorage
 from .azure_config import AzureConfig
-from .azure_factory import AzureFactory
+
+if TYPE_CHECKING:
+    from azure.cosmos.aio import CosmosClient, DatabaseProxy
+
+    from .azure_async_storage import AzureAsyncStorage
+    from .azure_factory import AzureFactory
 
 
 class AzureAsyncFactory(BaseAsyncFactory):
@@ -21,12 +24,16 @@ class AzureAsyncFactory(BaseAsyncFactory):
         self._database: DatabaseProxy | None = None
 
     @override
-    def get_sync_factory(self) -> AzureFactory:
+    def get_sync_factory(self) -> "AzureFactory":
+        from .azure_factory import AzureFactory
+
         return AzureFactory(self.config)
 
     @property
-    def client(self) -> CosmosClient:
+    def client(self) -> "CosmosClient":
         if self._client is None:
+            from azure.cosmos.aio import CosmosClient
+
             self._client = CosmosClient(
                 url=self.config.cosmos_endpoint,
                 credential=self.config.cosmos_key,
@@ -34,7 +41,7 @@ class AzureAsyncFactory(BaseAsyncFactory):
         return self._client
 
     @property
-    def database(self) -> DatabaseProxy:
+    def database(self) -> "DatabaseProxy":
         if self._database is None:
             self._database = self.client.get_database_client(self.config.cosmos_database)
         return self._database
@@ -45,13 +52,10 @@ class AzureAsyncFactory(BaseAsyncFactory):
         collection_name: str,
         clazz: type[T],
         key: str | Callable[[T], str] | None = None,
-    ) -> AzureAsyncStorage[T]:
-        return AzureAsyncStorage(
-            collection_name=collection_name,
-            clazz=clazz,
-            database=lambda: self.database,
-            key=key,
-        )
+    ) -> "AzureAsyncStorage[T]":
+        from .azure_async_storage import AzureAsyncStorage
+
+        return AzureAsyncStorage(collection_name=collection_name, clazz=clazz, database=lambda: self.database, key=key)
 
     @override
     def create_blob_storage[T: BaseBlobMetadata](
