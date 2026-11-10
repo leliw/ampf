@@ -6,6 +6,11 @@ from .dynamic_form_model import FormDefinition
 from .dynamic_table_model import TableDefinition
 
 
+class SelectOption(BaseModel):
+    id: str
+    label: str
+
+
 class CRUDDefinitionHeader(BaseModel):
     key: str
     version: int
@@ -28,7 +33,12 @@ class CRUDDefinition(CRUDDefinitionHeader):
     ) -> Self:
         table = TableDefinition.from_form_definition(form)
         return cls(
-            key=key, version=version or form.version, title=title or form.record_label, icon=icon, table=table, form=form
+            key=key,
+            version=version or form.version,
+            title=title or form.record_label,
+            icon=icon,
+            table=table,
+            form=form,
         )
 
     def to_header(self) -> CRUDDefinitionHeader:
@@ -52,4 +62,3 @@ class CRUDDefinition(CRUDDefinitionHeader):
             table=table,
             form=form,
         )
-

@@ -1,9 +1,13 @@
+from collections.abc import AsyncGenerator
+
+from pydantic import BaseModel, TypeAdapter
+from pystache import Renderer
+
 from ampf.base import BaseAsyncCollectionStorage
 from ampf.cruds import CRUDService
-from pydantic import BaseModel, TypeAdapter
-
-from .dynamic_form_model import FormDefinition
-from .dynamic_table_model import TableDefinition
+from ampf.dynamic_cruds.dynamic_crud_model import SelectOption
+from ampf.dynamic_cruds.dynamic_form_model import FormDefinition
+from ampf.dynamic_cruds.dynamic_table_model import TableDefinition
 
 
 class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel](CRUDService[R, H, C, U]):
@@ -32,3 +36,12 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
         if not self.form_definition:
             raise ValueError
         return self.form_definition
+
+    async def get_options(self) -> AsyncGenerator[SelectOption]:
+        table_config = getattr(self.header_class, "__table_config__", None)
+        template = getattr(table_config, "record_title_template", None) or "{{id}}"
+        renderer = Renderer(escape=lambda text: text)
+        async for header in self.get_headers():
+            label = renderer.render(template, header.model_dump(mode="json"))
+            id = str(header.id)  # pyright: ignore[reportAttributeAccessIssue]
+            yield SelectOption(id=id, label=label)
