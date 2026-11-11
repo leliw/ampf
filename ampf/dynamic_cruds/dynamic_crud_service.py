@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from typing import Any
 
 from pydantic import BaseModel, TypeAdapter
 from pystache import Renderer
@@ -18,6 +19,7 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
         header_class: type[H],
         create_class: type[C] | None = None,
         update_class: type[U] | None = None,
+        parent_ids: dict[str, Any] | None = None,        
     ) -> None:
         super().__init__(
             storage,
@@ -25,6 +27,7 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
             header_class,
             create_class,
             update_class,
+            parent_ids,
         )
         self.table_definition = TableDefinition.from_pydantic_model(header_class)
         self.form_definition = FormDefinition.from_pydantic_model(create_class) if create_class else None
