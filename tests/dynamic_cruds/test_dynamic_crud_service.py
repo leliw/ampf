@@ -2,8 +2,8 @@ from datetime import UTC, datetime
 from typing import Annotated, ClassVar
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field
 import pytest
+from pydantic import BaseModel, Field
 
 from ampf.base.base_async_collection_storage import BaseAsyncCollectionStorage
 from ampf.base.collection_def import CollectionDef

@@ -1,6 +1,6 @@
 from typing import Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .dynamic_form_model import FormDefinition
 from .dynamic_table_model import TableDefinition
@@ -13,14 +13,14 @@ class SelectOption(BaseModel):
 
 class CRUDDefinitionHeader(BaseModel):
     key: str
-    version: int
+    version: int = Field(gt=0)
     title: str
     icon: str | None = None
 
 
 class CRUDDefinition(CRUDDefinitionHeader):
     table: TableDefinition
-    form: FormDefinition
+    form: FormDefinition | None = None
 
     @classmethod
     def from_form_definition(
@@ -47,18 +47,28 @@ class CRUDDefinition(CRUDDefinitionHeader):
     @classmethod
     def from_pydantic_model(
         cls,
-        record_model: type[BaseModel],
-        header_model: type[BaseModel] | None = None,
-        key: str | None = None,
+        key: str,
+        header_model: type[BaseModel],
+        record_model: type[BaseModel] | None = None,
         version: int | None = None,
         title: str | None = None,
     ) -> Self:
-        form = FormDefinition.from_pydantic_model(record_model, version=version, title=title)
-        table = TableDefinition.from_pydantic_model(header_model or record_model, version=version, title=title)
+        table = TableDefinition.from_pydantic_model(header_model, version=version, title=title)
+        title = title or table.title
+        if record_model:
+            form = FormDefinition.from_pydantic_model(record_model, version=version, title=title)
+            version = version or form.version
+        else:
+            form = None
+            if not version:
+                raise ValueError("Version is required when record_model is omitted")
+        if not title:
+            raise ValueError("Title is required")
         return cls(
-            key=key or record_model.__name__,
-            version=version or form.version,
-            title=title or form.record_label,
+            key=key,
+            version=version,
+            title=title,
             table=table,
             form=form,
+            icon=table.icon,
         )
