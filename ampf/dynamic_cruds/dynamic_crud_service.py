@@ -19,7 +19,7 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
         header_class: type[H],
         create_class: type[C] | None = None,
         update_class: type[U] | None = None,
-        parent_ids: dict[str, Any] | None = None,        
+        parent_ids: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
             storage,
@@ -29,15 +29,20 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
             update_class,
             parent_ids,
         )
-        self.table_definition = TableDefinition.from_pydantic_model(header_class)
-        self.form_definition = FormDefinition.from_pydantic_model(create_class) if create_class else None
+        self.table_definition = None
+        self.form_definition = None
 
     def get_table_definition(self) -> TableDefinition:
+        if not self.table_definition:
+            self.table_definition = TableDefinition.from_pydantic_model(self.header_class)
         return self.table_definition
 
     def get_form_definition(self) -> FormDefinition:
         if not self.form_definition:
-            raise ValueError
+            if self.create_class:
+                self.form_definition = FormDefinition.from_pydantic_model(self.create_class)
+            else:
+                raise ValueError
         return self.form_definition
 
     async def get_options(self) -> AsyncGenerator[SelectOption]:
