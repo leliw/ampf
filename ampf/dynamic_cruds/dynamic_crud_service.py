@@ -29,8 +29,8 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
             update_class,
             parent_ids,
         )
-        self.table_definition = None
-        self.form_definition = None
+        self.table_definition: TableDefinition | None = None
+        self.form_definition: FormDefinition | None = None
 
     def get_table_definition(self) -> TableDefinition:
         if not self.table_definition:
@@ -42,7 +42,7 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
             if self.create_class:
                 self.form_definition = FormDefinition.from_pydantic_model(self.create_class)
             else:
-                raise ValueError
+                raise ValueError("Cannot build form definition without create_class")
         return self.form_definition
 
     async def get_options(self) -> AsyncGenerator[SelectOption]:
