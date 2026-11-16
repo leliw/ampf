@@ -45,9 +45,18 @@ class System(SystemHeader):
     description: str = Field("", title="Opis systemu")
 
 
-class SystemService(DynamicCRUDService[System, SystemHeader, SystemCreate, SystemUpdate]):
+class SystemView(BaseModel):
+    __form_config__: ClassVar[FormConfig] = FormConfig(record_label="System IT", record_title_template="{{name}}")
+
+    name: str = Field(title="Nazwa systemu")
+    description: Annotated[str, Field("", title="Opis systemu"), FormFieldConfig(type="textarea")]
+    created_at: datetime = Field(title="Utworzony")
+    updated_at: datetime = Field(title="Modyfikowany")
+
+
+class SystemService(DynamicCRUDService[System, SystemHeader, SystemCreate, SystemUpdate, SystemView]):
     def __init__(self, storage: BaseAsyncCollectionStorage[System]) -> None:
-        super().__init__(storage, System, SystemHeader, SystemCreate, SystemUpdate)
+        super().__init__(storage, System, SystemHeader, SystemCreate, SystemUpdate, SystemView)
 
 
 @pytest.fixture

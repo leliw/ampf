@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel, TypeAdapter
 from pystache import Renderer
@@ -7,11 +8,11 @@ from pystache import Renderer
 from ampf.base import BaseAsyncCollectionStorage
 from ampf.cruds import CRUDService
 from ampf.dynamic_cruds.dynamic_crud_model import SelectOption
-from ampf.dynamic_cruds.dynamic_form_model import FormDefinition
+from ampf.dynamic_cruds.dynamic_form_model import FormDefinition, ViewDefinition
 from ampf.dynamic_cruds.dynamic_table_model import TableDefinition
 
 
-class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel](CRUDService[R, H, C, U]):
+class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: BaseModel](CRUDService[R, H, C, U]):
     def __init__(
         self,
         storage: BaseAsyncCollectionStorage[R],
@@ -19,6 +20,7 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
         header_class: type[H],
         create_class: type[C] | None = None,
         update_class: type[U] | None = None,
+        view_class: type[V] | None = None,
         parent_ids: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(
@@ -29,8 +31,10 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
             update_class,
             parent_ids,
         )
+        self.view_class = view_class
         self.table_definition: TableDefinition | None = None
         self.form_definition: FormDefinition | None = None
+        self.view_definition: ViewDefinition | None = None
 
     def get_table_definition(self) -> TableDefinition:
         if not self.table_definition:
@@ -44,6 +48,26 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel]
             else:
                 raise ValueError("Cannot build form definition without create_class")
         return self.form_definition
+
+    def get_view_definition(self) -> ViewDefinition:
+        if not self.view_definition:
+            if self.view_class:
+                self.view_definition = FormDefinition.from_pydantic_model(self.view_class)
+            else:
+                raise ValueError("Cannot build view definition without view_class")
+        return self.view_definition
+
+    async def record_to_view(self, value: R) -> V:
+        value_dict = value.model_dump()
+        if not self.view_class:
+            raise ValueError("View_class is not set for this DynamicCRUDService")
+        return self.view_class.model_validate(value_dict, extra="ignore")
+
+    async def get_view(self, record_id: UUID) -> V:
+        record = await self.get(record_id)
+        if self.view_class and self.view_class != self.record_class:
+            return await self.record_to_view(record)
+        return record  # type: ignore
 
     async def get_options(self) -> AsyncGenerator[SelectOption]:
         table_config = getattr(self.header_class, "__table_config__", None)
