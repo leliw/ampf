@@ -10,7 +10,9 @@ from pydantic import AnyUrl, BaseModel, StringConstraints
 from pydantic.fields import FieldInfo
 from pydantic_core import Url
 
-FieldType = Literal["text", "textarea", "number", "date", "select", "checkbox", "radio", "url", "group"]
+FieldType = Literal[
+    "text", "textarea", "markdown", "number", "date", "select", "checkbox", "radio", "url", "group", "list"
+]
 
 NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -54,6 +56,7 @@ class FieldDefinition(BaseModel):
     css_class: str | None = None
     options: list[str] | None = None
     children: list[FieldDefinition] | None = None
+    items: FieldDefinition | None = None
     visible_if: FieldVisibilityCondition | None = None
     for_each_record_in: str | None = None
 
@@ -98,9 +101,16 @@ class FieldDefinition(BaseModel):
 
         field_type: FieldType = "text"
         children: list[FieldDefinition] | None = None
+        items: FieldDefinition | None = None
         options: list[str] | None = None
 
-        if isinstance(annotation, type):
+        if get_origin(annotation) is list or annotation is list:
+            field_type = "list"
+            args = get_args(annotation)
+            item_annotation = args[0] if args else type[Any]
+            item_field_info = FieldInfo.from_annotation(item_annotation)
+            items = cls.from_field_info(key="{{index}}", field_info=item_field_info)
+        elif isinstance(annotation, type):
             if issubclass(annotation, BaseModel):
                 field_type = "group"
                 children = [
@@ -134,6 +144,7 @@ class FieldDefinition(BaseModel):
             required=config.required if config and config.required is not None else field_info.is_required(),
             css_class=config.css_class if config else None,
             options=list(config.options) if config and config.options is not None else options,
+            items=items,
             children=children,
             visible_if=visible_if,
             for_each_record_in=(
@@ -162,7 +173,7 @@ class FormDefinition(BaseModel):
         return cls(
             version=(version if version is not None else config.version),
             record_label=(title if title is not None else config.record_label or model.__name__),
-            record_title_template = config.record_title_template,
+            record_title_template=config.record_title_template,
             css_class=(css_class if css_class is not None else config.css_class),
             fields=fields,
         )
@@ -223,5 +234,5 @@ class FormDefinition(BaseModel):
         if for_each_record_in is not None:
             target_field.for_each_record_in = for_each_record_in
 
-ViewDefinition = FormDefinition
 
+ViewDefinition = FormDefinition

@@ -48,7 +48,7 @@ class Profile(BaseModel):
         (bool | None, "checkbox", None),
         (Annotated[int | None, "metadata"], "number", None),
         (int | str, "text", None),
-        (list[str], "text", None),
+        (list[str], "list", None),
         (Literal["first", "second"], "text", None),
     ],
 )

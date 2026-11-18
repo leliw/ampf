@@ -32,8 +32,12 @@ class ColumnDefinition(BaseModel):
 
     @classmethod
     def from_form_field(cls, form_field: FieldDefinition) -> Self:
+        if form_field.type == "markdown":
+            raise ValueError("Markdown fields cannot be used as table columns.")
         if form_field.type == "group":
             raise ValueError("Group fields cannot be used as table columns.")
+        if form_field.type == "list":
+            raise ValueError("List fields cannot be used as table columns.")
         return cls(key=form_field.key, label=form_field.label, type=form_field.type)
 
     @classmethod

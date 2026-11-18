@@ -48,7 +48,7 @@ class Profile(BaseModel):
         (bool | None, "checkbox", None),
         (Annotated[int | None, "metadata"], "number", None),
         (int | str, "text", None),
-        (list[str], "text", None),
+        (list[str], "list", None),
         (Literal["first", "second"], "text", None),
     ],
 )
@@ -407,3 +407,217 @@ def test_update_field_rejects_invalid_or_missing_paths(
     # Then: A descriptive error is raised without modifying the form.
     assert message in str(exc_info.value)
     assert form == original
+
+@pytest.mark.parametrize(
+    ("annotation", "expected_item_type", "expected_options"),
+    [
+        (list, "text", None),
+        (list[Any], "text", None),
+        (list[str], "text", None),
+        (list[NonEmptyString], "text", None),
+        (list[bool], "checkbox", None),
+        (list[int], "number", None),
+        (list[float], "number", None),
+        (list[date], "date", None),
+        (list[datetime], "date", None),
+        (list[AnyUrl], "url", None),
+        (list[Url], "url", None),
+        (list[Status], "radio", ["active", "inactive"]),
+        (list[str] | None, "text", None),
+        (list[int | None], "number", None),
+        (Annotated[list[int] | None, "metadata"], "number", None),
+    ],
+)
+def test_from_field_info_generates_list_items(
+    annotation: Any,
+    expected_item_type: str,
+    expected_options: list[str] | None,
+) -> None:
+    # Given: A required list field.
+    model = create_model("Example", values=(annotation, ...))
+
+    # When: The field definition is generated.
+    result = FieldDefinition.from_field_info(
+        "values",
+        model.model_fields["values"],
+    )
+
+    # Then: The list has a definition describing a single item.
+    assert result.key == "values"
+    assert result.label == "values"
+    assert result.type == "list"
+    assert result.required is True
+    assert result.children is None
+    assert result.options is None
+    assert result.items is not None
+    assert result.items.key == "{{index}}"
+    assert result.items.label == "{{index}}"
+    assert result.items.type == expected_item_type
+    assert result.items.options == expected_options
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [list[Address], list[Address] | None, list[Address | None]],
+)
+def test_from_field_info_generates_list_of_nested_models(
+    annotation: Any,
+) -> None:
+    # Given: A list whose items are nested Pydantic models.
+    model = create_model("Example", addresses=(annotation, ...))
+
+    # When: The field definition is generated.
+    result = FieldDefinition.from_field_info(
+        "addresses",
+        model.model_fields["addresses"],
+    )
+
+    # Then: Each item is a group with ordered model fields.
+    assert result.type == "list"
+    assert result.children is None
+    assert result.items is not None
+    assert result.items.type == "group"
+    assert result.items.children is not None
+
+    children = result.items.children
+    assert [child.key for child in children] == ["city", "postal_code"]
+    assert children[0].label == "City"
+    assert children[0].type == "text"
+    assert children[0].required is True
+    assert children[1].type == "text"
+    assert children[1].required is False
+
+
+def test_from_field_info_generates_nested_lists() -> None:
+    # Given: A list containing lists of integers.
+    model = create_model("Example", matrix=(list[list[int]], ...))
+
+    # When: The field definition is generated.
+    result = FieldDefinition.from_field_info(
+        "matrix",
+        model.model_fields["matrix"],
+    )
+
+    # Then: Item definitions recursively describe both list levels.
+    assert result.type == "list"
+    assert result.items is not None
+    assert result.items.type == "list"
+    assert result.items.items is not None
+    assert result.items.items.type == "number"
+    assert result.items.items.items is None
+
+
+def test_from_field_info_applies_list_configuration() -> None:
+    # Given: A defaulted list field with explicit form configuration.
+    config = FormFieldConfig(
+        placeholder="Add a tag",
+        required=True,
+        css_class="wide",
+        visible_if=("enabled", "==", True),
+    )
+    model = create_model(
+        "Example",
+        tags=(
+            Annotated[list[str], config],
+            Field(default_factory=list, title="Tags"),
+        ),
+    )
+
+    # When: The field definition is generated.
+    result = FieldDefinition.from_field_info(
+        "tags",
+        model.model_fields["tags"],
+    )
+
+    # Then: List configuration is applied without losing item inference.
+    assert result.label == "Tags"
+    assert result.type == "list"
+    assert result.required is True
+    assert result.placeholder == "Add a tag"
+    assert result.css_class == "wide"
+    assert result.visible_if == FieldVisibilityCondition(
+        field="enabled",
+        equals=True,
+    )
+    assert result.items is not None
+    assert result.items.type == "text"
+    assert result.items.placeholder is None
+    assert result.items.css_class is None
+    assert result.items.visible_if is None
+
+
+def test_from_field_info_applies_list_item_configuration() -> None:
+    # Given: Configuration attached to the item annotation, not the list.
+    item_config = FormFieldConfig(
+        type="select",
+        placeholder="Choose a status",
+        css_class="item",
+        options=("active",),
+    )
+    model = create_model(
+        "Example",
+        statuses=(list[Annotated[Status, item_config]], ...),
+    )
+
+    # When: The field definition is generated.
+    result = FieldDefinition.from_field_info(
+        "statuses",
+        model.model_fields["statuses"],
+    )
+
+    # Then: Item configuration overrides inference only for the item.
+    assert result.type == "list"
+    assert result.placeholder is None
+    assert result.css_class is None
+    assert result.options is None
+    assert result.items is not None
+    assert result.items.type == "select"
+    assert result.items.placeholder == "Choose a status"
+    assert result.items.css_class == "item"
+    assert result.items.options == ["active"]
+
+
+def test_from_field_info_non_list_has_no_items() -> None:
+    # Given: A field that is not a list.
+    model = create_model("Example", value=(str, ...))
+
+    # When: The field definition is generated.
+    result = FieldDefinition.from_field_info(
+        "value",
+        model.model_fields["value"],
+    )
+
+    # Then: No list item definition is generated.
+    assert result.items is None
+
+
+def test_from_pydantic_model_preserves_list_definitions_in_json() -> None:
+    # Given: A model containing scalar and object lists.
+    class Collection(BaseModel):
+        tags: list[str] = Field(default_factory=list)
+        addresses: list[Address] = Field(default_factory=list)
+
+    # When: The generated form is serialized and deserialized.
+    form = FormDefinition.from_pydantic_model(Collection)
+    payload = form.model_dump(mode="json")
+    restored = FormDefinition.model_validate_json(form.model_dump_json())
+
+    # Then: List definitions and their nested items survive serialization.
+    assert [field["key"] for field in payload["fields"]] == [
+        "tags",
+        "addresses",
+    ]
+
+    tags, addresses = payload["fields"]
+    assert tags["type"] == "list"
+    assert tags["required"] is False
+    assert tags["items"]["type"] == "text"
+
+    assert addresses["type"] == "list"
+    assert addresses["required"] is False
+    assert addresses["items"]["type"] == "group"
+    assert [
+        child["key"] for child in addresses["items"]["children"]
+    ] == ["city", "postal_code"]
+
+    assert restored == form
