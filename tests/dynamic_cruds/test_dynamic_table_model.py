@@ -204,6 +204,7 @@ def test_table_definition_actions_are_not_shared_between_instances():
     assert first_table.actions == ["add", "edit", "delete", "export"]
     assert second_table.actions == ["add", "edit", "delete"]
 
+
 def _make_form() -> FormDefinition:
     return FormDefinition(
         version=2,
@@ -223,7 +224,7 @@ def _make_table_model(config: TableConfig | None = None) -> type[BaseModel]:
         third=(bool, ...),
     )
     if config is not None:
-        setattr(model, "__table_config__", config)
+        setattr(model, "__table_config__", config)  # noqa: B010
     return model
 
 
@@ -434,9 +435,7 @@ def test_from_pydantic_model_explicit_arguments_override_config(
 
 def test_from_pydantic_model_hides_configured_columns_and_preserves_order():
     # Given: A model configured to hide its middle field.
-    model = _make_table_model(
-        TableConfig(hidden_columns=("second",))
-    )
+    model = _make_table_model(TableConfig(hidden_columns=("second",)))
 
     # When: The model is converted to a table.
     table = TableDefinition.from_pydantic_model(model)
@@ -447,9 +446,7 @@ def test_from_pydantic_model_hides_configured_columns_and_preserves_order():
 
 def test_from_pydantic_model_ignores_unknown_hidden_columns():
     # Given: A configuration referencing a nonexistent field.
-    model = _make_table_model(
-        TableConfig(hidden_columns=("missing_field",))
-    )
+    model = _make_table_model(TableConfig(hidden_columns=("missing_field",)))
 
     # When: The model is converted to a table.
     table = TableDefinition.from_pydantic_model(model)
@@ -464,9 +461,7 @@ def test_from_pydantic_model_ignores_unknown_hidden_columns():
 
 def test_from_pydantic_model_can_hide_all_columns():
     # Given: A configuration hiding every model field.
-    model = _make_table_model(
-        TableConfig(hidden_columns=("first", "second", "third"))
-    )
+    model = _make_table_model(TableConfig(hidden_columns=("first", "second", "third")))
 
     # When: The model is converted to a table.
     table = TableDefinition.from_pydantic_model(model)
@@ -505,7 +500,7 @@ def test_from_pydantic_model_actions_are_not_shared_with_config():
 def test_typing_optional_field_is_unwrapped():
     # Given: A field declared using typing.Optional rather than a PEP 604 union.
     class OptionalModel(BaseModel):
-        value: Optional[int] = None
+        value: Optional[int] = None  # noqa: UP045
 
     field_info = OptionalModel.model_fields["value"]
 
@@ -568,13 +563,10 @@ def test_column_definition_rejects_unsupported_type():
         ColumnDefinition(
             key="value",
             label="Value",
-            type=unsupported_type, # type: ignore
+            type=unsupported_type,  # type: ignore
         )
 
-    assert any(
-        error["loc"] == ("type",) and error["type"] == "literal_error"
-        for error in exc_info.value.errors()
-    )
+    assert any(error["loc"] == ("type",) and error["type"] == "literal_error" for error in exc_info.value.errors())
 
 
 def test_from_form_definition_preserves_zero_version_override():
@@ -608,3 +600,35 @@ def test_from_pydantic_model_preserves_empty_actions_from_config():
 
     # Then: The configured empty list is preserved instead of using defaults.
     assert table.actions == []
+
+
+@pytest.mark.parametrize("parents", [None, {}, {"systems": {"id": "parent-1", "name": "Parent system"}}])
+def test_from_pydantic_model_preserves_parents(parents):
+    model = _make_table_model()
+
+    table = TableDefinition.from_pydantic_model(model, parents=parents)
+
+    assert table.parents == parents
+    restored = TableDefinition.model_validate_json(table.model_dump_json())
+    assert restored.parents == parents
+
+
+def test_table_definition_parents_default_to_none():
+    table = TableDefinition(columns=[])
+
+    assert table.parents is None
+
+
+def test_table_definition_parents_are_not_shared_between_instances():
+    parents = {"systems": {"id": "parent-1", "name": "Original"}}
+    model = _make_table_model()
+    first = TableDefinition.from_pydantic_model(model, parents=parents)
+    second = TableDefinition.from_pydantic_model(model, parents=parents)
+
+    assert first.parents is not None
+    first.parents["systems"]["name"] = "Changed"
+
+    assert second.parents == {
+        "systems": {"id": "parent-1", "name": "Original"},
+    }
+    assert parents["systems"]["name"] == "Original"

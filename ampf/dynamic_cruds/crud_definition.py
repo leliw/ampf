@@ -1,5 +1,3 @@
-from typing import Any
-
 from pydantic import BaseModel
 
 from ampf.base.base_async_collection_storage import BaseAsyncCollectionStorage
@@ -19,7 +17,6 @@ class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: 
         create_class: type[C] | None = None,
         update_class: type[U] | None = None,
         view_class: type[V] | None = None,
-        parent_ids: dict[str, Any] | None = None,
         version: int | None = None,
         title: str | None = None,
     ) -> None:
@@ -29,7 +26,6 @@ class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: 
         self.create_class = create_class
         self.update_class = update_class
         self.view_class = view_class
-        self.parent_ids = parent_ids
         self.table = TableDefinition.from_pydantic_model(header_class, version=version, title=title)
         title = title or self.table.title
         if create_class:
@@ -52,7 +48,12 @@ class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: 
     def get_service(self) -> DynamicCRUDService[R, H, C, U, V]:
         storage = DependencyRegistry.get(BaseAsyncCollectionStorage[self.record_class])
         service = DynamicCRUDService(
-            storage, self.record_class, self.header_class, self.create_class, self.update_class, self.view_class, self.parent_ids
+            storage=storage,
+            record_class=self.record_class,
+            header_class=self.header_class,
+            create_class=self.create_class,
+            update_class=self.update_class,
+            view_class=self.view_class,
         )
         service.table_definition = self.table
         service.form_definition = self.form

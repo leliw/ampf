@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from ampf.base.collection_def import CollectionDef
 from ampf.dynamic_cruds.crud_definition import CRUDDefinition
+from ampf.dynamic_cruds.dynamic_crud_model import ParentReference
 from ampf.dynamic_cruds.dynamic_form_model import FormConfig, FormFieldConfig
 from ampf.dynamic_cruds.dynamic_table_model import TableConfig
 from ampf.in_memory.in_memory_async_factory import InMemoryAsyncFactory
@@ -32,6 +33,7 @@ class ItemCreate(BaseModel):
 
     title: str = Field(title="Title")
     content: Annotated[str, Field("", title="Item content"), FormFieldConfig(type="textarea")]
+
 
 class ItemUpdate(ItemCreate):
     title: str | None = None
@@ -85,3 +87,51 @@ async def test_get_service():
     ir = await service.create(ic)
     ret = await service.get(ir.id)
     assert ret.title == ic.title
+
+
+def test_parent_reference_serializes_header():
+    header = ItemHeader(title="Parent")
+    reference = ParentReference[ItemHeader](
+        crud_name="items",
+        header=header,
+        ids={"item_id": header.id},
+    )
+
+    parents = reference.get_parents()
+
+    assert parents == {"items": header.model_dump(mode="json")}
+    assert parents["items"]["id"] == str(header.id)
+    assert parents["items"]["created_at"] == header.created_at.isoformat().replace("+00:00", "Z")
+
+
+def test_parent_reference_collects_all_ancestors():
+    root_header = ItemHeader(title="Root")
+    parent_header = ItemHeader(title="Parent")
+    root = ParentReference[ItemHeader](
+        crud_name="roots",
+        header=root_header,
+    )
+    reference = ParentReference[ItemHeader](
+        crud_name="parents",
+        header=parent_header,
+        parent_reference=root,
+    )
+
+    assert reference.get_parents() == {
+        "roots": root_header.model_dump(mode="json"),
+        "parents": parent_header.model_dump(mode="json"),
+    }
+    # Pobranie całej hierarchii nie zmienia referencji przodka.
+    assert root.get_parents() == {
+        "roots": root_header.model_dump(mode="json"),
+    }
+
+
+def test_parent_reference_defaults():
+    reference = ParentReference[ItemHeader](
+        crud_name="items",
+        header=ItemHeader(title="Parent"),
+    )
+
+    assert reference.ids is None
+    assert reference.parent_reference is None

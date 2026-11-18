@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 
 from ampf.base.base_async_collection_storage import BaseAsyncCollectionStorage
 from ampf.base.collection_def import CollectionDef
+from ampf.cruds.crud_service import CRUDService
+from ampf.dynamic_cruds.dynamic_crud_model import ParentReference
 from ampf.dynamic_cruds.dynamic_crud_service import DynamicCRUDService
 from ampf.dynamic_cruds.dynamic_form_model import FormConfig, FormFieldConfig
 from ampf.dynamic_cruds.dynamic_table_model import TableConfig
@@ -77,3 +79,72 @@ async def test_get_options(service: SystemService):
     # And: Labels are just names
     assert sorted(o.label for o in options) == ["Power BI", "SAP"]
 
+
+@pytest.mark.parametrize("with_parent", [False, True])
+def test_get_table_definition_includes_parent_context(with_parent: bool):
+    factory = InMemoryAsyncFactory()
+    storage = factory.create_collection(CollectionDef("systems", System))
+    reference = (
+        ParentReference[SystemHeader](
+            crud_name="parents",
+            header=SystemHeader(name="Parent system"),
+        )
+        if with_parent
+        else None
+    )
+    service = DynamicCRUDService(
+        storage=storage,
+        record_class=System,
+        header_class=SystemHeader,
+        parent_reference=reference,
+    )
+
+    table = service.get_table_definition()
+
+    assert table.parents == (reference.get_parents() if reference is not None else None)
+    assert table.title == SystemHeader.__table_config__.title
+    assert service.get_table_definition() is table
+
+
+@pytest.mark.parametrize("with_parent", [False, True])
+def test_service_passes_parent_ids_to_base_service(with_parent: bool, monkeypatch: pytest.MonkeyPatch):
+    factory = InMemoryAsyncFactory()
+    storage = factory.create_collection(CollectionDef("systems", System))
+    reference = (
+        ParentReference[SystemHeader](
+            crud_name="parents", header=SystemHeader(name="Parent system"), ids={"parent_id": uuid4()}
+        )
+        if with_parent
+        else None
+    )
+
+    calls = []
+
+    def fake_init(self, *args, **kwargs):
+        calls.append((self, args, kwargs))
+
+    monkeypatch.setattr(CRUDService, "__init__", fake_init)
+
+    service = DynamicCRUDService(
+        storage=storage,
+        record_class=System,
+        header_class=SystemHeader,
+        create_class=SystemCreate,
+        update_class=SystemUpdate,
+        view_class=SystemView,
+        parent_reference=reference,
+    )
+
+    assert len(calls) == 1
+    instance, args, kwargs = calls[0]
+    assert instance is service
+    assert args == (
+        storage,
+        System,
+        SystemHeader,
+        SystemCreate,
+        SystemUpdate,
+        reference.ids if reference is not None else None,
+    )
+    assert kwargs == {}
+    assert service.parent_reference is reference
