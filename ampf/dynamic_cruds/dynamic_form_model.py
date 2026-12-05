@@ -10,9 +10,7 @@ from pydantic import AnyUrl, BaseModel, StringConstraints
 from pydantic.fields import FieldInfo
 from pydantic_core import Url
 
-FieldType = Literal[
-    "text", "textarea", "markdown", "number", "date", "select", "checkbox", "radio", "url", "group", "list"
-]
+from ampf.dynamic_cruds.field_types import FieldType
 
 NonEmptyString = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 

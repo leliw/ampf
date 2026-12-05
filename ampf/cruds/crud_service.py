@@ -1,5 +1,7 @@
+from collections.abc import Awaitable
 from copy import copy
 from datetime import UTC, datetime
+from inspect import isawaitable
 from typing import Any
 from uuid import UUID
 
@@ -23,7 +25,7 @@ class CRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel](ReadSe
         self.create_class = create_class
         self.update_class = update_class
 
-    def create_to_record(self, value_create: C) -> R:
+    def create_to_record(self, value_create: C) -> R | Awaitable[R]:
         if self.parent_ids:
             value_dict = {**value_create.model_dump(), **self.parent_ids}
         else:
@@ -35,6 +37,8 @@ class CRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel](ReadSe
             value = self.create_to_record(value_create)
         else:
             value = self.record_adapter.validate_python(value_create)
+        if isawaitable(value):
+            value = await value
         if not self.check_parent_ids(value):
             raise ValueError("Parent IDs do not match")
         await self.storage.create(value)

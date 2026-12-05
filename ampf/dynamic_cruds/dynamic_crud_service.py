@@ -23,7 +23,7 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel,
         create_class: type[C] | None = None,
         update_class: type[U] | None = None,
         view_class: type[V] | None = None,
-        parent_reference: ParentReference[BaseModel] | None = None,
+        parent_reference: ParentReference | None = None,
     ) -> None:
         super().__init__(
             storage,

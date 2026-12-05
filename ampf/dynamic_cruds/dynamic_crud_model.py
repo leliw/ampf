@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
+
+from ampf.dynamic_cruds.dynamic_form_model import FormDefinition, ViewDefinition
+from ampf.dynamic_cruds.dynamic_table_model import TableDefinition
 
 
 class ParentReference[H: BaseModel](BaseModel):
@@ -23,7 +26,12 @@ class SelectOption(BaseModel):
 
 
 class CRUDDefinitionHeader(BaseModel):
-    key: str
-    version: int = Field(gt=0)
-    title: str
+    name: str
+    title: str | None = None
     icon: str | None = None
+
+
+class CRUDDefinitionDTO(CRUDDefinitionHeader):
+    table: TableDefinition
+    form: FormDefinition | None
+    view: ViewDefinition | None

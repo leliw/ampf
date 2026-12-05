@@ -5,7 +5,7 @@ from ampf.dependency.dependency_registry import DependencyRegistry
 
 from .dynamic_crud_service import DynamicCRUDService
 from .dynamic_form_model import FormDefinition
-from .dynamic_table_model import TableDefinition
+from .dynamic_table_model import ActionDefinition, TableDefinition
 
 
 class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: BaseModel]:
@@ -19,6 +19,9 @@ class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: 
         view_class: type[V] | None = None,
         version: int | None = None,
         title: str | None = None,
+        admin_role: str | None = None,
+        editor_role: str | None = None,
+        viewer_role: str | None = None,
     ) -> None:
         self.key = key
         self.record_class = record_class
@@ -27,9 +30,28 @@ class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: 
         self.update_class = update_class
         self.view_class = view_class
         self.table = TableDefinition.from_pydantic_model(header_class, version=version, title=title)
+        if self.table.record_actions is None:
+            self.table.record_actions = []
+            if self.view_class:
+                self.table.record_actions.append(
+                    ActionDefinition(name="view", icon="preview", tooltip="View", routerLink=["view"])
+                )
+            if self.update_class:
+                self.table.record_actions.append(
+                    ActionDefinition(name="edit", icon="edit", tooltip="Edit", routerLink=["edit"])
+                )
+            self.table.record_actions.append(ActionDefinition(name="delete", icon="delete", tooltip="Delete"))
+
+        if self.table.table_actions is None:
+            self.table.table_actions = []
+            if self.create_class:
+                self.table.table_actions.append(
+                    ActionDefinition(name="add", icon="add", tooltip="Add", routerLink=["new"])
+                )
+
         title = title or self.table.title
         if create_class:
-            self.form = FormDefinition.from_pydantic_model(create_class, version=version, title=title)
+            self.form = FormDefinition.from_pydantic_model(create_class, version=version)
             self.version = version or self.form.version
         else:
             self.form = None
@@ -37,7 +59,7 @@ class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: 
                 raise ValueError("Version is required when create_class is omitted")
             self.version = version
         if view_class:
-            self.view = FormDefinition.from_pydantic_model(view_class, version=version, title=title)
+            self.view = FormDefinition.from_pydantic_model(view_class, version=version)
         else:
             self.view = None
         if not title:

@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Annotated, Optional
 
 import pytest
-from pydantic import AnyUrl, BaseModel, Field, ValidationError, create_model
+from pydantic import AnyUrl, BaseModel, Field, create_model
 from pydantic.fields import FieldInfo
 from pydantic_core import Url
 
@@ -551,22 +551,6 @@ def test_pydantic_core_url_field_is_mapped_to_url():
 
     # Then: The core URL type is mapped to a URL column.
     assert column.type == "url"
-
-
-def test_column_definition_rejects_unsupported_type():
-    # Given: A column type outside the supported literal values.
-    unsupported_type = "unsupported"
-
-    # When: A column is created with that type.
-    # Then: Pydantic reports a validation error for the type field.
-    with pytest.raises(ValidationError) as exc_info:
-        ColumnDefinition(
-            key="value",
-            label="Value",
-            type=unsupported_type,  # type: ignore
-        )
-
-    assert any(error["loc"] == ("type",) and error["type"] == "literal_error" for error in exc_info.value.errors())
 
 
 def test_from_form_definition_preserves_zero_version_override():

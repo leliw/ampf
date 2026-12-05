@@ -1,15 +1,38 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 from types import UnionType
-from typing import Annotated, Any, Literal, Self, Union, get_args, get_origin
+from typing import Annotated, Any, Self, Union, get_args, get_origin
 
 from pydantic import AnyUrl, BaseModel, Field
 from pydantic.fields import FieldInfo
 from pydantic_core import Url
 
+from ampf.dynamic_cruds.field_types import ColumnType
+
 from .dynamic_form_model import FieldDefinition, FormDefinition
 
-ColumnType = Literal["text", "textarea", "number", "date", "select", "radio", "checkbox", "url"]
+
+class ActionDefinition(BaseModel):
+    name: str
+    icon: str | None = None
+    tooltip: str | None = None
+    routerLink: list[str] | None = None
+
+    @classmethod
+    def ADD(cls, tooltip: str | None = None) -> Self:
+        return cls(name="add", icon="add", routerLink=["new"], tooltip=tooltip or "Add")
+
+    @classmethod
+    def EDIT(cls, tooltip: str | None = None) -> Self:
+        return cls(name="edit", icon="edit", routerLink=["edit"], tooltip=tooltip or "Edit")
+
+    @classmethod
+    def VIEW(cls, tooltip: str | None = None) -> Self:
+        return cls(name="view", icon="preview", routerLink=["view"], tooltip=tooltip or "View")
+
+    @classmethod
+    def DELETE(cls, tooltip: str | None = None) -> Self:
+        return cls(name="delete", icon="delete", tooltip=tooltip or "Delete")
 
 
 @dataclass(frozen=True)
@@ -22,6 +45,8 @@ class TableConfig:
     record_label: str | None = None
     record_title_template: str | None = None
     hidden_columns: tuple[str, ...] = ()
+    table_actions: list[ActionDefinition] | None = None
+    record_actions: list[ActionDefinition] | None = None
 
 
 class ColumnDefinition(BaseModel):
@@ -80,6 +105,8 @@ class TableDefinition(BaseModel):
     record_title_template: str | None = None
     columns: list[ColumnDefinition]
     parents: dict[str, dict[str, Any]] | None = None
+    table_actions: list[ActionDefinition] | None = None
+    record_actions: list[ActionDefinition] | None = None
 
     @classmethod
     def from_form_definition(
@@ -107,7 +134,7 @@ class TableDefinition(BaseModel):
         title: str | None = None,
         icon: str | None = None,
         actions: list[str] | None = None,
-        parents: dict[str, dict[str, Any]] | None = None
+        parents: dict[str, dict[str, Any]] | None = None,
     ) -> Self:
         config: TableConfig = getattr(model, "__table_config__", TableConfig())
         fields = [
@@ -122,9 +149,11 @@ class TableDefinition(BaseModel):
             title=title if title is not None else config.title or model.__name__,
             css_class=config.css_class,
             icon=icon if icon is not None else config.icon,
-            actions=actions,
+            actions=actions or [],
             record_label=config.record_label or model.__name__,
             record_title_template=config.record_title_template,
             columns=fields,
             parents=parents,
+            table_actions=config.table_actions,
+            record_actions=config.record_actions,
         )
