@@ -1,14 +1,28 @@
+from typing import ClassVar
+
 from pydantic import BaseModel
 
 from ampf.base.base_async_collection_storage import BaseAsyncCollectionStorage
 from ampf.dependency.dependency_registry import DependencyRegistry
 
 from .dynamic_crud_service import DynamicCRUDService
-from .dynamic_form_model import FormDefinition
-from .dynamic_table_model import ActionDefinition, TableDefinition
+from .dynamic_form_model import FormConfig, FormDefinition
+from .dynamic_table_model import ActionDefinition, TableConfig, TableDefinition
+from .dynamic_view_model import ViewDefinition
 
 
-class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: BaseModel]:
+class HeaderModel(BaseModel):
+    __table_config__: ClassVar[TableConfig]
+
+class CreateModel(BaseModel):
+    __form_config__: ClassVar[FormConfig]
+
+
+class ViewModel(BaseModel):
+    __view_config__: ClassVar[FormConfig]
+
+
+class CRUDDefinition[R: BaseModel, H: HeaderModel, C: CreateModel, U: BaseModel, V: ViewModel]:
     def __init__(
         self,
         key: str,
@@ -59,7 +73,7 @@ class CRUDDefinition[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel, V: 
                 raise ValueError("Version is required when create_class is omitted")
             self.version = version
         if view_class:
-            self.view = FormDefinition.from_pydantic_model(view_class, version=version)
+            self.view = ViewDefinition.from_pydantic_model(view_class, version=version)
         else:
             self.view = None
         if not title:

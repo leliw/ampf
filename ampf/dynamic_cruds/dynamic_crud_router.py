@@ -3,12 +3,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
 
-from ampf.dynamic_cruds import CRUDDefinition, FormDefinition, TableDefinition
-from ampf.dynamic_cruds.dynamic_crud_service import DynamicCRUDService
-from ampf.dynamic_cruds.dynamic_form_model import ViewDefinition
 from ampf.fastapi import JsonStreamingResponse
 
+from .crud_definition import CRUDDefinition
 from .dynamic_crud_model import CRUDDefinitionDTO, CRUDDefinitionHeader, SelectOption
+from .dynamic_crud_service import DynamicCRUDService
+from .dynamic_form_model import FormDefinition
+from .dynamic_table_model import TableDefinition
+from .dynamic_view_model import ViewDefinition
 
 
 def create_crud_routers(crud_definitions: list[CRUDDefinition]) -> APIRouter:

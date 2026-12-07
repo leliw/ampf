@@ -4,8 +4,9 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from ampf.dynamic_cruds.dynamic_form_model import FormDefinition, ViewDefinition
-from ampf.dynamic_cruds.dynamic_table_model import TableDefinition
+from .dynamic_form_model import FormDefinition
+from .dynamic_table_model import TableDefinition
+from .dynamic_view_model import ViewDefinition
 
 
 class ParentReference[H: BaseModel](BaseModel):

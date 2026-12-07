@@ -231,6 +231,3 @@ class FormDefinition(BaseModel):
             target_field.visible_if = visible_if
         if for_each_record_in is not None:
             target_field.for_each_record_in = for_each_record_in
-
-
-ViewDefinition = FormDefinition

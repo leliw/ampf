@@ -12,8 +12,8 @@ from ampf.dynamic_cruds.dynamic_form_model import (
     FormConfig,
     FormFieldConfig,
     NonEmptyString,
-    ViewDefinition,
 )
+from ampf.dynamic_cruds.dynamic_view_model import ViewDefinition
 
 
 class Status(StrEnum):
@@ -254,8 +254,8 @@ def test_from_field_info_generates_repeated_checkbox_group(annotation: Any) -> N
 
 
 def test_from_pydantic_model_uses_defaults_and_preserves_field_order() -> None:
-    # Given: A model without form configuration.
-    # When: The form definition is generated.
+    # Given: A model without view configuration.
+    # When: The view definition is generated.
     result = ViewDefinition.from_pydantic_model(Profile)
 
     # Then: Defaults and the model field order are preserved.
@@ -266,29 +266,29 @@ def test_from_pydantic_model_uses_defaults_and_preserves_field_order() -> None:
 
 
 def test_from_pydantic_model_uses_model_configuration() -> None:
-    # Given: A model with form configuration.
+    # Given: A model with view configuration.
     class ConfiguredProfile(Profile):
-        __form_config__ = FormConfig(
+        __view_config__ = FormConfig(
             version=3,
-            record_label="Profile form",
+            record_label="Profile view",
             css_class="compact",
         )
 
-    # When: The form definition is generated.
+    # When: The view definition is generated.
     result = ViewDefinition.from_pydantic_model(ConfiguredProfile)
 
-    # Then: Model configuration supplies the form metadata.
+    # Then: Model configuration supplies the view metadata.
     assert result.version == 3
-    assert result.record_label == "Profile form"
+    assert result.record_label == "Profile view"
     assert result.css_class == "compact"
 
 
 def test_from_pydantic_model_explicit_arguments_override_configuration() -> None:
-    # Given: A model with non-default form configuration.
+    # Given: A model with non-default view configuration.
     class ConfiguredProfile(Profile):
-        __form_config__ = FormConfig(
+        __view_config__ = FormConfig(
             version=3,
-            record_label="Profile form",
+            record_label="Profile view",
             css_class="compact",
         )
 
@@ -304,106 +304,3 @@ def test_from_pydantic_model_explicit_arguments_override_configuration() -> None
     assert result.version == 0
     assert result.record_label == ""
     assert result.css_class == ""
-
-
-@pytest.mark.parametrize("key", ["name", "address.city"])
-def test_update_field_updates_all_supported_properties(key: str) -> None:
-    # Given: A form with root and nested fields.
-    form = ViewDefinition.from_pydantic_model(Profile)
-    condition = FieldVisibilityCondition(field="enabled", equals=True)
-    children = [FieldDefinition(key="child", label="Child")]
-
-    # When: Every supported property is updated.
-    form.update_field(
-        key,
-        label="Updated",
-        placeholder="Enter a value",
-        type="select",
-        required=False,
-        css_class="wide",
-        options=["first", "second"],
-        children=children,
-        visible_if=condition,
-        for_each_record_in="records",
-    )
-
-    # Then: The requested field contains all updated values.
-    assert form.fields and form.fields[1].children
-    target = form.fields[0] if key == "name" else form.fields[1].children[0]
-    assert target.label == "Updated"
-    assert target.placeholder == "Enter a value"
-    assert target.type == "select"
-    assert target.required is False
-    assert target.css_class == "wide"
-    assert target.options == ["first", "second"]
-    assert target.children == children
-    assert target.visible_if == condition
-    assert target.for_each_record_in == "records"
-
-
-def test_update_field_preserves_unspecified_properties() -> None:
-    # Given: A form with a nested group.
-    form = ViewDefinition.from_pydantic_model(Profile)
-    original = form.model_copy(deep=True)
-
-    # When: No updates are supplied.
-    form.update_field("address")
-
-    # Then: All form properties remain unchanged.
-    assert form == original
-
-
-def test_update_field_accepts_empty_values() -> None:
-    # Given: A required field.
-    form = ViewDefinition.from_pydantic_model(Profile)
-
-    # When: Empty strings, lists, and False are supplied.
-    form.update_field(
-        "name",
-        label="",
-        placeholder="",
-        required=False,
-        css_class="",
-        options=[],
-        children=[],
-        for_each_record_in="",
-    )
-
-    # Then: False-like values are applied rather than ignored.
-    target = form.fields[0]
-    assert target.label == ""
-    assert target.placeholder == ""
-    assert target.required is False
-    assert target.css_class == ""
-    assert target.options == []
-    assert target.children == []
-    assert target.for_each_record_in == ""
-
-
-@pytest.mark.parametrize(
-    ("key", "message"),
-    [
-        ("", "Invalid field path"),
-        (".name", "Invalid field path"),
-        ("name.", "Invalid field path"),
-        ("address..city", "Invalid field path"),
-        ("missing", "missing field 'missing'"),
-        ("address.missing", "missing field 'address.missing'"),
-        ("name.child", "field 'name' has no children"),
-    ],
-)
-def test_update_field_rejects_invalid_or_missing_paths(
-    key: str,
-    message: str,
-) -> None:
-    # Given: A form and an invalid or nonexistent field path.
-    form = ViewDefinition.from_pydantic_model(Profile)
-    original = form.model_copy(deep=True)
-
-    # When: An update is attempted for that path.
-    with pytest.raises(KeyError) as exc_info:
-        form.update_field(key, label="Updated")
-
-    # Then: A descriptive error is raised without modifying the form.
-    assert message in str(exc_info.value)
-    assert form == original

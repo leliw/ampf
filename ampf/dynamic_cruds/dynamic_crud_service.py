@@ -7,9 +7,11 @@ from pystache import Renderer
 
 from ampf.base import BaseAsyncCollectionStorage
 from ampf.cruds import CRUDService
-from ampf.dynamic_cruds.dynamic_crud_model import ParentReference, SelectOption
-from ampf.dynamic_cruds.dynamic_form_model import FormDefinition, ViewDefinition
-from ampf.dynamic_cruds.dynamic_table_model import TableDefinition
+
+from .dynamic_crud_model import ParentReference, SelectOption
+from .dynamic_form_model import FormDefinition
+from .dynamic_table_model import TableDefinition
+from .dynamic_view_model import ViewDefinition
 
 _log = logging.getLogger(__name__)
 
@@ -58,7 +60,7 @@ class DynamicCRUDService[R: BaseModel, H: BaseModel, C: BaseModel, U: BaseModel,
     def get_view_definition(self) -> ViewDefinition:
         if not self.view_definition:
             if self.view_class:
-                self.view_definition = FormDefinition.from_pydantic_model(self.view_class)
+                self.view_definition = ViewDefinition.from_pydantic_model(self.view_class)
             else:
                 raise ValueError("Cannot build view definition without view_class")
         return self.view_definition
