@@ -9,11 +9,10 @@ from pydantic_core import Url
 from ampf.dynamic_cruds.dynamic_form_model import (
     FieldDefinition,
     FieldVisibilityCondition,
-    FormConfig,
     FormFieldConfig,
     NonEmptyString,
 )
-from ampf.dynamic_cruds.dynamic_view_model import ViewDefinition
+from ampf.dynamic_cruds.dynamic_view_model import ViewConfig, ViewDefinition
 
 
 class Status(StrEnum):
@@ -268,7 +267,7 @@ def test_from_pydantic_model_uses_defaults_and_preserves_field_order() -> None:
 def test_from_pydantic_model_uses_model_configuration() -> None:
     # Given: A model with view configuration.
     class ConfiguredProfile(Profile):
-        __view_config__ = FormConfig(
+        __view_config__ = ViewConfig(
             version=3,
             record_label="Profile view",
             css_class="compact",
@@ -286,7 +285,7 @@ def test_from_pydantic_model_uses_model_configuration() -> None:
 def test_from_pydantic_model_explicit_arguments_override_configuration() -> None:
     # Given: A model with non-default view configuration.
     class ConfiguredProfile(Profile):
-        __view_config__ = FormConfig(
+        __view_config__ = ViewConfig(
             version=3,
             record_label="Profile view",
             css_class="compact",

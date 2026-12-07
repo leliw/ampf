@@ -8,7 +8,7 @@ from ampf.dependency.dependency_registry import DependencyRegistry
 from .dynamic_crud_service import DynamicCRUDService
 from .dynamic_form_model import FormConfig, FormDefinition
 from .dynamic_table_model import ActionDefinition, TableConfig, TableDefinition
-from .dynamic_view_model import ViewDefinition
+from .dynamic_view_model import ViewConfig, ViewDefinition
 
 
 class HeaderModel(BaseModel):
@@ -19,7 +19,7 @@ class CreateModel(BaseModel):
 
 
 class ViewModel(BaseModel):
-    __view_config__: ClassVar[FormConfig]
+    __view_config__: ClassVar[ViewConfig]
 
 
 class CRUDDefinition[R: BaseModel, H: HeaderModel, C: CreateModel, U: BaseModel, V: ViewModel]:

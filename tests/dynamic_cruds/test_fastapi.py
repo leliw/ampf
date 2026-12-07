@@ -14,7 +14,7 @@ from ampf.testing.api_test_client import ApiTestClient
 
 from ._fastapi.app_config import AppConfig
 from ._fastapi.app_state import AppState
-from ._fastapi.author_model import Author, AuthorCreate, AuthorUpdate
+from ._fastapi.author_model import Author, AuthorCreate, AuthorUpdate, AuthorView
 from ._fastapi.dependencies import lifespan
 from ._fastapi.storage_def import CRUD_DEF, STORAGE_DEF
 
@@ -80,6 +80,11 @@ def test_post_get_patch_delete(client: ApiTestClient):
 
     # GET
     r = client.get_typed(f"/api/authors/{value.id}", 200, Author)
+    assert r.first_name == value_create.first_name
+    assert r.last_name == value_create.last_name
+
+    # GET View
+    r = client.get_typed(f"/api/authors/{value.id}/view", 200, AuthorView)
     assert r.first_name == value_create.first_name
     assert r.last_name == value_create.last_name
 
