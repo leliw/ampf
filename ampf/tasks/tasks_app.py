@@ -9,7 +9,7 @@ from ampf.dependency.dependency_container import DependencyContainer
 from ampf.dependency.dependency_registry import DependencyRegistry
 from ampf.fastapi.base_app_state import BaseAppState, LifecycleManager
 from ampf.tasks.pubsub_runner import PubsubRunner
-from ampf.tasks.task_model import ManagedTaskRunner, TaskRunner
+from ampf.tasks.task_runner_model import ManagedTaskRunner, TaskRunner
 
 
 class TasksAppConfig(Protocol):

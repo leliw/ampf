@@ -4,8 +4,8 @@ from fastapi import BackgroundTasks
 from pydantic import BaseModel
 
 from .direct_runner import DirectRunner
-from .task_model import TaskRunner
 from .task_registry import TaskRegistry
+from .task_runner_model import TaskRunner
 
 
 class BackgroundRunner(TaskRunner):

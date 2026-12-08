@@ -2,8 +2,8 @@ from typing import override
 
 from pydantic import BaseModel
 
-from .task_model import TaskRunner
 from .task_registry import TaskRegistry
+from .task_runner_model import TaskRunner
 
 
 class DirectRunner(TaskRunner):

@@ -10,7 +10,7 @@ from ampf.gcp import GcpAsyncFactory
 from ampf.gcp.gcp_topic import GcpTopic
 from ampf.tasks.task_registry import TaskRegistry
 
-from .task_model import ManagedTaskRunner
+from .task_runner_model import ManagedTaskRunner
 
 _log = logging.getLogger(__name__)
 
