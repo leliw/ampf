@@ -13,6 +13,7 @@ from ampf.dynamic_cruds import (
     TableConfig,
     ViewModel,
 )
+from ampf.dynamic_cruds.dynamic_view_model import ViewConfig
 
 
 class AuthorHeader(HeaderModel):
@@ -54,7 +55,7 @@ class Author(AuthorHeader):
 
 
 class AuthorView(ViewModel):
-    __view_config__: ClassVar[FormConfig] = FormConfig(
+    __view_config__: ClassVar[ViewConfig] = ViewConfig(
         record_label="Author",
         record_title_template="{{first_name}} {{last_name}}",
     )
