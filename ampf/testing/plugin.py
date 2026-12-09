@@ -1,6 +1,7 @@
 try:
     # Check if testing module is installed
     import pytest_mock  # noqa: F401
+
     from .mock_method import mock_method  # noqa: F401
 except ImportError:
     pass
@@ -11,7 +12,12 @@ except ImportError:
     pass
 
 try:
-    from .pubsub_manager import pubsub_manager, PubSubManager  # noqa: F401
+    from .pubsub_manager import PubSubManager, pubsub_manager  # noqa: F401
+except ImportError:
+    pass
+
+try:
+    from .mock_gcp_publish import MockGcpPublish, mock_gcp_publish  # noqa: F401
 except ImportError:
     pass
 
