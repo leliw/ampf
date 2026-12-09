@@ -7,7 +7,7 @@ from ampf.base.base_topic import BaseTopic
 from ampf.gcp.gcp_factory import GcpFactory
 from ampf.in_memory.in_memory_factory import InMemoryFactory
 
-topic_id = "it-ampf-topic-1"
+topic_id = "int-ampf-topic-1"
 
 @pytest.fixture(params=[InMemoryFactory, GcpFactory])
 def factory(request):

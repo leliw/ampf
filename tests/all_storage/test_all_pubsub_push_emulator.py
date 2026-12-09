@@ -12,7 +12,7 @@ from ampf.gcp.gcp_pubsub_model import GcpPubsubRequest, GcpPubsubResponse
 from ampf.in_memory.in_memory_factory import InMemoryFactory
 from ampf.testing.api_test_client import ApiTestClient
 
-topic_id = "it-ampf-topic-1"
+topic_id = "int-ampf-topic-1"
 
 _log = logging.getLogger(__name__)
 
