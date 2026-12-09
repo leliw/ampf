@@ -80,13 +80,24 @@ class BaseStorage[T: BaseModel | VersionedBaseModel](ABC):
             The patched object.
         """
         if isinstance(patch_data, BaseModel):
-            patch_dict = patch_data.model_dump(exclude_unset=True, exclude_none=True)
+            patch_dict = patch_data.model_dump(exclude_unset=True, exclude_none=True, mode="json")
         else:
             patch_dict = patch_data
+
+        def apply_patch(data: T) -> T:
+            merged_data = data.model_dump(mode="json")
+            merged_data.update(patch_dict)
+            return type(data).model_validate(merged_data)
+
+        return self.update_with(key, apply_patch)
+
+    def update_with(self, key: Any, updater: Callable[[T], T]) -> T:
+        """Patch the object using an updater function."""
         data = self.get(key)
-        data.__dict__.update(patch_dict)  # type: ignore
-        self.put(key, data)
-        return data
+        updated_data = updater(data)
+
+        self.put(key, updated_data)
+        return updated_data
 
     def save(self, value: T) -> None:
         """Save the value in the storage. The key is calculated based on the value.
@@ -183,7 +194,7 @@ class BaseStorage[T: BaseModel | VersionedBaseModel](ABC):
         if isinstance(data, VersionedBaseModel):
             return data.to_storage()
         else:
-            return data.model_dump(by_alias=True, exclude_none=True)
+            return data.model_dump(by_alias=True, exclude_none=True, mode="json")
 
     def from_storage(self, data: dict[str, Any]) -> T:
         if issubclass(self.clazz, VersionedBaseModel):

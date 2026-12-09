@@ -227,3 +227,33 @@ def test_embedding(storage_tc: BaseStorage[TC]):
     assert nearest[0] == tc1
     # And: The second is the second
     assert nearest[1] == tc2
+
+
+def test_update_with_ok(storage: BaseStorage[D]):
+    # Given: A stored object
+    storage.create(D(name="foo", value="beer"))
+
+    # And: Updating function
+    def update(r: D) -> D:
+        return r.model_copy(update={"value": "wine"})
+
+    # When: I patch an existing object
+    storage.update_with("foo", update)
+    # Then: Is patched
+    assert D(name="foo", value="wine") == storage.get("foo")
+
+
+def test_update_with_error(storage: BaseStorage[D]):
+    # Given: A stored object
+    storage.create(D(name="foo", value="beer1"))
+
+    # And: Updating function with validation
+    def update(r: D) -> D:
+        if r.value != "beer":
+            raise ValueError
+        return r.model_copy(update={"value": "wine"})
+
+    # When: I patch an existing object
+    with pytest.raises(ValueError):
+        # Then: 
+        storage.update_with("foo", update)

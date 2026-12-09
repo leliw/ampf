@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Callable, Coroutine
+from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Awaitable, Callable, Coroutine
+from inspect import isawaitable
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from ampf.base.base_async_query import BaseAsyncQuery
 from ampf.base.base_storage import BaseStorage
@@ -72,13 +73,26 @@ class BaseAsyncStorage[T: BaseModel | VersionedBaseModel](ABC):
             The patched object.
         """
         if isinstance(patch_data, BaseModel):
-            patch_dict = patch_data.model_dump(exclude_unset=True, exclude_none=True)
+            patch_dict = patch_data.model_dump(exclude_unset=True, exclude_none=True, mode="json")
         else:
             patch_dict = patch_data
+
+        async def apply_patch(data: T) -> T:
+            merged_data = data.model_dump(mode="json")
+            merged_data.update(patch_dict)
+            return type(data).model_validate(merged_data)
+
+        return await self.update_with(key, apply_patch)
+
+    async def update_with(self, key: Any, updater: Callable[[T], Awaitable[T] | T]) -> T:
+        """Patch the object using an updater function."""
         data = await self.get(key)
-        data = data.model_copy(update=patch_dict)
-        await self.put(key, data)
-        return data
+        updated_data = updater(data)
+        if isawaitable(updated_data):
+            updated_data = await updated_data
+
+        await self.put(key, updated_data)
+        return updated_data
 
     async def save(self, value: T) -> None:
         key = self.get_key(value)
@@ -152,11 +166,10 @@ class BaseAsyncStorage[T: BaseModel | VersionedBaseModel](ABC):
         if isinstance(data, VersionedBaseModel):
             return data.to_storage()
         else:
-            return data.model_dump(by_alias=True, exclude_none=True)
+            return data.model_dump(by_alias=True, exclude_none=True, mode="json")
 
     def from_storage(self, data: dict[str, Any]) -> T | Coroutine[Any, Any, T]:
         real_cls = resolve_versioned_class(self.clazz, data)
-        _log.debug("Real class: %s", real_cls.__name__ if real_cls else "None")
         if issubclass(real_cls, VersionedBaseModel):
             ret = real_cls.from_storage(data)
 
@@ -169,4 +182,9 @@ class BaseAsyncStorage[T: BaseModel | VersionedBaseModel](ABC):
 
                 return save_and_return()
             return ret
-        return real_cls.model_validate(data)
+        try:
+            return real_cls.model_validate(data)
+        except ValidationError:
+            _log.debug("Real class: %s", real_cls.__name__ if real_cls else "None")
+            _log.debug("Data from storage:\n%r", data)
+            raise
