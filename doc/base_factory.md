@@ -66,3 +66,4 @@ may have additional parameters to configure the factory.
 * `create_blob_location(self, name: str, bucket: Optional[str] = None) -> BlobLocation` - Create a blob location for the given name and bucket.
 * `download_blob(self, blob_location: BlobLocation) -> Blob` - Download a blob from the given location.
 * `upload_blob(self, blob_location: BlobLocation, blob: Blob) -> None` - Upload a blob to the given location.
+* `drop_all(self) -> None` - Deletes all records in all registered collections. It is dedicated for tests.

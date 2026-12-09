@@ -152,6 +152,15 @@ class BaseFactory(ABC):
             definition = self._type_to_collection_defs[collection_name_or_type]
         return self.create_collection(definition)
 
+    def drop_all(self) -> None:
+        """Deletes data from all registered collections.
+
+        Only collections registered with this factory are affected.
+        It's useful in tests.
+        """
+        for c in self._collection_defs.values():
+            self.create_collection(c).drop()
+
     def create_blob_location(self, name: str, bucket: str | None = None) -> BlobLocation:
         """Creates a BlobLocation object.
 

@@ -184,6 +184,7 @@ def test_register_and_get_annotated_collections(factory: BaseFactory):
     assert storage_by_dr is not None
     assert storage_by_dr.decorated.collection_name == "my_collection"
 
+
 def test_register_in_constructor_and_get_collection():
     # When: A factory is created with collection definitions
     factory = InMemoryFactory(collection_defs=[CollectionDef("my_collection", D, "name")])
@@ -217,3 +218,20 @@ def test_register_in_constructor_and_get_collection():
 
     with pytest.raises(KeyNotExistsException):
         factory.get_collection(UnregisteredModel)
+
+
+def test_drop_all(factory: BaseFactory):
+    # Given: A factory with collections
+    factory.register_collections([CollectionDef("d1", D1), CollectionDef("d2", D2)])
+    cd1 = factory.get_collection(D1)
+    cd2 = factory.get_collection(D2)
+    # And: The collections have records
+    cd1.create(D1(name="d1", id=uuid4()))
+    cd2.create(D2(name="d2", id=uuid4()))
+    assert not cd1.is_empty()
+    assert not cd2.is_empty()
+    # When: All registered collections are dropped
+    factory.drop_all()
+    # Then: Collections are empty
+    assert cd1.is_empty()
+    assert cd2.is_empty()
