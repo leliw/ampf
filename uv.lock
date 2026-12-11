@@ -119,7 +119,7 @@ wheels = [
 
 [[package]]
 name = "ampf"
-version = "0.20.1b13"
+version = "0.20.1b32"
 source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },
