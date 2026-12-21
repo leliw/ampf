@@ -71,7 +71,7 @@ class GcpAsyncBlobStorage[T: BaseBlobMetadata](GcpBaseBlobStorage, BaseAsyncBlob
         service_account_email = getattr(self._creds, "service_account_email", None)
         access_token = self._creds.token
 
-        blob = self._get_blob(name)
+        blob = self._get_blob(name.removeprefix("./"))
         signed_url = blob.generate_signed_url(
             version="v4",
             expiration=expiration,
@@ -150,7 +150,7 @@ class GcpAsyncBlobStorage[T: BaseBlobMetadata](GcpBaseBlobStorage, BaseAsyncBlob
             try:
                 metadata = self.clazz.model_validate_unquoted(blob.metadata or {}, blob.content_type, blob.generation)
                 yield BlobHeader(name=blob.name[col_name_len:], metadata=metadata)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 _log.warning("Failed to parse metadata for blob '%s': %s", blob.name, e)
 
     @override

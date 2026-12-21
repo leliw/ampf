@@ -31,13 +31,25 @@ class LocalAsyncBlobStorage[T: BaseBlobMetadata](BaseAsyncBlobStorage[T]):
     ):
         self.collection_name = collection_name
         self.clazz = metadata_type
-        self.base_path = Path(root_path / collection_name) if root_path else Path(collection_name)
+        self.base_path = (
+            Path(root_path / collection_name) if root_path else Path(collection_name)
+        )
         self.content_type = content_type
         self.base_path.mkdir(parents=True, exist_ok=True)
         self.transaction_lock = asyncio.Lock()
 
+    def _get_storage_path(self, key: str) -> Path:
+        """Resolve a key and ensure its path stays inside the storage directory."""
+        base_path = self.base_path.resolve()
+        path = (base_path / key.lstrip("/")).resolve()
+        if path == base_path or not path.is_relative_to(base_path):
+            raise ValueError(f"Invalid blob key: {key!r}")
+        return path
+
     def _get_meta_path(self, key: str) -> Path:
-        path = self.base_path / f"{key}.json"
+        # Validate the original key as well as the metadata path (including symlinks).
+        self._get_storage_path(key)
+        path = self._get_storage_path(f"{key}.json")
         path.parent.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -52,26 +64,38 @@ class LocalAsyncBlobStorage[T: BaseBlobMetadata](BaseAsyncBlobStorage[T]):
         The direct match (case 1) is prioritized if found and valid.
         """
         # Check for a direct match (e.g., file named 'key' or 'key.original_ext')
-        exact_match_path = self.base_path / key
+        exact_match_path = self._get_storage_path(key)
         if exact_match_path.is_file():
             return exact_match_path
 
         # If no direct match, or if the direct match was a .json file or not a file,
         # search for files with the key name plus an additional extension (e.g., key.ext)
-        matches_with_extension = list(self.base_path.glob(f"{key}.*"))
+        # glob() requires a relative pattern; validate and normalize the key first.
+        normalized_path = self._get_storage_path(key)
+        if not normalized_path.parent.is_dir():
+            return None
+        matches_with_extension = [
+            self._get_storage_path(str(candidate.relative_to(self.base_path.resolve())))
+            for candidate in normalized_path.parent.iterdir()
+            if candidate.name.startswith(f"{normalized_path.name}.")
+            and candidate.suffix != ".json"
+        ]
 
-        valid_extended_matches = [m for m in matches_with_extension if m.is_file() and m.suffix != ".json"]
+        valid_extended_matches = [
+            m for m in matches_with_extension if m.is_file() and m.suffix != ".json"
+        ]
         return valid_extended_matches[0] if valid_extended_matches else None
 
     def _generate_data_path(self, key: str, content_type: str | None) -> Path:
         """Generate a data path with appropriate extension."""
+        self._get_storage_path(key)
         ext = mimetypes.guess_extension(content_type or "")
         ext = ext or ""  # fallback to no extension
         if ext == ".json":
             ext = "._json"  # JSON extension is used by metadatafile
         if ext and key.endswith(ext):
             key = key[: -len(ext)]
-        return self.base_path / f"{key}{ext}"
+        return self._get_storage_path(f"{key}{ext}")
 
     @override
     async def upload_async(self, blob: Blob[T]) -> None:
@@ -81,7 +105,11 @@ class LocalAsyncBlobStorage[T: BaseBlobMetadata](BaseAsyncBlobStorage[T]):
 
         async def write_data():
             try:
-                if blob._data and blob._data.name and Path(blob._data.name) == data_path:
+                if (
+                    blob._data
+                    and blob._data.name
+                    and Path(blob._data.name) == data_path
+                ):
                     return  # This is the same file
             except (AttributeError, TypeError):
                 pass
@@ -131,7 +159,9 @@ class LocalAsyncBlobStorage[T: BaseBlobMetadata](BaseAsyncBlobStorage[T]):
         return data_path is not None and self._get_meta_path(key).exists()
 
     @override
-    async def list_blobs(self, prefix: str | None = None) -> AsyncGenerator[BlobHeader[T]]:
+    async def list_blobs(
+        self, prefix: str | None = None
+    ) -> AsyncGenerator[BlobHeader[T]]:
         # Use rglob to recursively find all .json files in the directory tree.
         for meta_file in self.base_path.rglob("*.json"):
             # Calculate the key by making the path relative to the base_path

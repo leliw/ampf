@@ -197,3 +197,37 @@ async def test_download_blob_without_metadata():
     # And: The metadata is created from filename
     assert blob.metadata.filename == filename
     assert blob.metadata.content_type == "text/plain"
+
+
+
+class MyMetadata(BaseBlobMetadata):
+    name: str
+    age: int
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("file_name", ["test/file", "/test/file", "//test/file", "./test/file"])
+async def test_local_blob_path_aliases(tmp_path: Path, file_name: str):
+    storage = LocalAsyncBlobStorage("blobs", MyMetadata, root_path=tmp_path)
+    blob = Blob(name=file_name, content=b"test data", metadata=MyMetadata(name="test", age=10))
+    await storage.upload_async(blob)
+    for alias in ("test/file", "/test/file", "//test/file", "./test/file"):
+        assert (await storage.download_async(alias)).content == b"test data"
+        assert (await storage.get_metadata(alias)).name == "test"
+    assert [item.name async for item in storage.list_blobs()] == ["test/file"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("file_name", ["../outside/file", "/../outside/file", "test/../../outside/file"])
+async def test_local_blob_rejects_path_traversal(tmp_path: Path, file_name: str):
+    storage = LocalAsyncBlobStorage("blobs", MyMetadata, root_path=tmp_path)
+    metadata = MyMetadata(name="test", age=10)
+    blob = Blob(name=file_name, content=b"test data", metadata=metadata)
+    with pytest.raises(ValueError):
+        await storage.upload_async(blob)
+    with pytest.raises(ValueError):
+        await storage.download_async(file_name)
+    with pytest.raises(ValueError):
+        await storage.put_metadata(file_name, metadata)
+    assert not (tmp_path / "outside").exists()

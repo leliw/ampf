@@ -362,3 +362,25 @@ async def test_upsert_transactional_concurrent_creation(storage: BaseAsyncBlobSt
     final_blob = await storage.download_async("concurrent_blob")
     # The final result depends on which function executed first on the final successful write
     assert final_blob.content == b"created2_updated1" or final_blob.content == b"created1_updated2"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("file_name", ["test/file", "/test/file", "./test/file"])
+async def test_upload_and_download_blob_with_metadata(storage: BaseAsyncBlobStorage, file_name: str):
+    data = b"test data"
+    metadata = MyMetadata(name="test", age=10)
+    blob = Blob(name=file_name, content=data, metadata=metadata)
+
+    # When: Upload blob with metadata
+    await storage.upload_async(blob)
+    # Then: Metadata is saved
+    saved_metadata = await storage.get_metadata(file_name)
+    assert saved_metadata
+    assert saved_metadata.name == blob.metadata.name
+    assert saved_metadata.age == blob.metadata.age
+
+    # When: Download it
+    downloaded_blob = await storage.download_async(blob.name)
+    # Then: It is downloaded
+    assert downloaded_blob.name == blob.name
+    assert downloaded_blob.content == blob.content

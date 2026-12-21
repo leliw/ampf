@@ -200,3 +200,24 @@ def test_download(storage: BaseBlobStorage):
     assert downloaded_blob.name == blob.name
     assert downloaded_blob.content == blob.content
     assert downloaded_blob.metadata.model_dump(exclude={"content_type", "generation"}) == blob.metadata.model_dump(exclude={"content_type", "generation"})
+
+
+@pytest.mark.parametrize("file_name", ["test/file", "/test/file", "./test/file"])
+def test_upload_and_download_blob_with_metadata(storage: BaseBlobStorage, file_name: str):
+    data = b"test data"
+    metadata = MyMetadata(name="test", age=10)
+    blob = Blob(name=file_name, content=data, metadata=metadata)
+    
+    # When: Upload blob with metadata
+    storage.upload(blob)
+    # Then: Metadata is saved
+    saved_metadata = storage.get_metadata(file_name)
+    assert saved_metadata
+    assert saved_metadata.name == blob.metadata.name
+    assert saved_metadata.age == blob.metadata.age
+
+    # When: Download it
+    downloaded_blob = storage.download(blob.name)
+    # Then: It is downloaded
+    assert downloaded_blob.name == blob.name
+    assert downloaded_blob.content == blob.content
