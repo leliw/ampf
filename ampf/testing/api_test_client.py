@@ -1,9 +1,15 @@
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from json import JSONDecodeError
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 from httpx2 import URL, Response
 from pydantic import BaseModel
+
+from ampf.base.base_async_factory import BaseAsyncFactory
+from ampf.base.base_push_emulator import BasePushEmulator
+from ampf.testing.req_resp_push_emulator import ReqRespPushEmulator
 
 
 class ApiTestClient(TestClient):
@@ -98,3 +104,37 @@ class ApiTestClient(TestClient):
         response = super().delete(url, **kwargs)
         self._assert_response(response, status_code)
         return response
+
+    def get_factory(self) -> BaseAsyncFactory:
+        app_state = self.app.state.app_state  # pyright: ignore[reportAttributeAccessIssue]
+        if hasattr(app_state, "factory") and isinstance(app_state.factory, BaseAsyncFactory):
+            return app_state.factory
+        if hasattr(app_state, "async_factory") and isinstance(app_state.async_factory, BaseAsyncFactory):
+            return app_state.async_factory
+        raise ValueError(
+            "Factory not found in app state. Ensure that the factory is set in the app state before using ApiTestClient."
+        )
+
+    @contextmanager
+    def run_push_emulator(
+        self, endpoint_url: str, topic_id: str, clazz: type[BaseModel] | None = None
+    ) -> Generator[BasePushEmulator]:
+        topic = self.get_factory().create_topic(topic_id)
+        subscription = topic.create_subscription()
+        emulator = BasePushEmulator(subscription, clazz)
+        with emulator.run_push_emulator(self, endpoint_url) as emu:
+            yield emu
+
+    @contextmanager
+    def run_req_resp_push_emulator[I: BaseModel, O: BaseModel](
+        self,
+        endpoint_url: str,
+        req_topic_id: str,
+        req_clazz: type[I],
+        resp_mapper: Callable[[I], O],
+    ) -> Generator[ReqRespPushEmulator[I, O]]:
+        topic = self.get_factory().create_topic(req_topic_id)
+        subscription = topic.create_subscription()
+        emulator = ReqRespPushEmulator(subscription, req_clazz, resp_mapper)
+        with emulator.run_push_emulator(self, endpoint_url) as emu:
+            yield emu
