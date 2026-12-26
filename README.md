@@ -31,6 +31,7 @@ Set of helper classes:
   * [gcp_pubsub_process_push](doc/gcp_pubsub_process_push.md) - helper class for processing Pub/Sub push messages.
 * Testing - helper classes for testing
   * [ApiTestClient](doc/testing/api_test_client.md) - helper for testing FastAPI endpoints
+  * [Pub/Sub Push Emulators](doc/testing/pubsub_push_emulators.md) - test Pub/Sub push delivery to FastAPI endpoints using `ApiTestClient`.
   * [mock_gcp_publish](doc/testing/mock_gcp_publish.md) - helper for mocking GCP Pub/Sub publish method
   * [mock_method](doc/testing/mock_method.md) - helper for mocking methods and functions
   * [subscription_factory](doc/testing/subscription_factory.md) - helper for creating GCP Pub/Sub subscription
