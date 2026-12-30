@@ -240,7 +240,9 @@ class BaseFactory(ABC):
         else:
             blob_name = None
         bs = self.create_blob_storage("", bucket_name=bucket_name)
-        bs.upload(blob, name=blob_name)
+        if blob_name:
+            blob = Blob(name=blob_name, content=blob.content, metadata=blob.metadata, content_type=blob.content_type)
+        bs.upload(blob)
 
     def download(
         self, blob_location: BlobLocation | None = None, bucket_name: str | None = None, blob_name: str | None = None
