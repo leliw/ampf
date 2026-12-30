@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from types import UnionType
 from typing import Annotated, Any, Union, get_args, get_origin
+from warnings import deprecated
 
 from pydantic import BaseModel
 
@@ -172,6 +173,7 @@ class BaseFactory(ABC):
         """
         return BlobLocation(name=name, bucket=bucket)
 
+    @deprecated("Use download() method instead")
     def download_blob(self, blob_location: BlobLocation) -> Blob:
         """Downloads a blob from the specified file location.
 
@@ -188,6 +190,7 @@ class BaseFactory(ABC):
             _log.warning("Error downloading blob: %s", blob_location.name)
             raise
 
+    @deprecated("Use upload() method instead")
     def upload_blob(self, blob_location: BlobLocation, blob: Blob) -> None:
         """Uploads a blob to the specified file location.
 
@@ -198,14 +201,75 @@ class BaseFactory(ABC):
         bs = self.create_blob_storage("", bucket_name=blob_location.bucket)
         bs.upload(blob)
 
-    def delete_blob(self, blob_location: BlobLocation) -> None:
+    def delete_blob(
+        self, blob_location: BlobLocation | None = None, bucket_name: str | None = None, blob_name: str | None = None
+    ) -> None:
         """Deletes a blob from the specified file location.
 
         Args:
             blob_location: The location of the file to delete.
+            bucket_name: The name of the bucket to delete the blob from.
+            blob_name: The name of the blob to delete.
         """
-        bs = self.create_blob_storage("", bucket_name=blob_location.bucket)
-        bs.delete(blob_location.name)
+        if blob_location and bucket_name:
+            raise ValueError("Cannot specify both blob_location and bucket_name")
+        if blob_location:
+            bucket_name = blob_location.bucket
+        if blob_location and blob_name:
+            raise ValueError("Cannot specify both blob_location and blob_name")
+        if blob_location:
+            blob_name = blob_location.name
+        if not blob_name:
+            raise ValueError("Blob name must be specified either in blob_location or as blob_name")
+        bs = self.create_blob_storage("", bucket_name=bucket_name)
+        bs.delete(blob_name)
+
+    def upload(self, blob: Blob, blob_location: BlobLocation | None = None, bucket_name: str | None = None) -> None:
+        """Uploads a blob to the specified file location.
+
+        Args:
+            blob: The blob to save.
+            blob_location: The location to save the blob.
+            bucket_name: The name of the bucket to save the blob.
+        """
+        if blob_location and bucket_name:
+            raise ValueError("Cannot specify both blob_location and bucket_name")
+        if blob_location:
+            bucket_name = blob_location.bucket
+            blob_name = blob_location.name
+        else:
+            blob_name = None
+        bs = self.create_blob_storage("", bucket_name=bucket_name)
+        bs.upload(blob, name=blob_name)
+
+    def download(
+        self, blob_location: BlobLocation | None = None, bucket_name: str | None = None, blob_name: str | None = None
+    ) -> Blob:
+        """Downloads a blob from the specified file location.
+
+        Args:
+            blob_location: The location of the file to load.
+            bucket_name: The name of the bucket to load the blob from.
+            blob_name: The name of the blob to load.
+        Returns:
+            Blob: The loaded blob.
+        """
+        if blob_location and bucket_name:
+            raise ValueError("Cannot specify both blob_location and bucket_name")
+        if blob_location:
+            bucket_name = blob_location.bucket
+        if blob_location and blob_name:
+            raise ValueError("Cannot specify both blob_location and blob_name")
+        if blob_location:
+            blob_name = blob_location.name
+        if not blob_name:
+            raise ValueError("Blob name must be specified either in blob_location or as blob_name")
+        try:
+            bs = self.create_blob_storage("", bucket_name=bucket_name)
+            return bs.download(blob_name)
+        except KeyNotExistsException:
+            _log.warning("Error downloading blob: %s", blob_name)
+            raise
 
     def create_topic(self, topic_id: str) -> BaseTopic[BaseModel]:
         """Creates a topic (a sender object to publish messages to)

@@ -45,7 +45,7 @@ def test_create_blob_storage(factory):
     assert storage is not None
 
 
-def test_upload_and_download_blob(factory):
+def test_upload_and_download_blob_old(factory):
     # Given: A blob and a blob location
     blob_location = BlobLocation(name="blob_test.txt")
     blob = Blob(name="blob_test.txt", content=b"test data")
@@ -149,7 +149,7 @@ def test_register_in_constructor_and_get_collection(factory_with_collections: Ba
     with pytest.raises(KeyNotExistsException):
         factory.get_collection(UnregisteredModel)
 
-def test_upload_and_delete_blob(factory: BaseFactory):
+def test_upload_and_delete_blob_old(factory: BaseFactory):
     # Given: An uploaded blob and a blob location
     blob_location = BlobLocation(name="blob_test.txt")
     blob = Blob(name="blob_test.txt", content=b"test data")
@@ -159,3 +159,24 @@ def test_upload_and_delete_blob(factory: BaseFactory):
     # Then: It can't be downloaded
     with pytest.raises(KeyNotExistsException):
         factory.download_blob(blob_location)
+
+def test_upload_and_download_blob(factory: BaseFactory):
+    # Given: An uploaded blob and a blob location
+    blob_location = BlobLocation(name="blob_test.txt")
+    blob = Blob(name="blob_test.txt", content=b"test data")
+    factory.upload(blob)
+    # When: A blob is downloaded
+    downloaded_blob = factory.download(blob_location)
+    # Then: The content is correct
+    assert downloaded_blob.content == b"test data"
+
+def test_upload_and_delete_blob(factory: BaseFactory):
+    # Given: An uploaded blob and a blob location
+    blob_location = BlobLocation(name="blob_test.txt")
+    blob = Blob(name="blob_test.txt", content=b"test data")
+    factory.upload(blob)
+    # When: A blob is deleted
+    factory.delete_blob(blob_location)
+    # Then: It can't be downloaded
+    with pytest.raises(KeyNotExistsException):
+        factory.download(blob_location)

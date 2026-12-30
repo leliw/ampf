@@ -27,13 +27,14 @@ class BaseBlobStorage[T: BaseBlobMetadata](ABC):
         self.clazz = clazz
         self.content_type = content_type or "application/octet-stream"
 
-    def upload(self, blob: Blob[T]) -> None:
+    def upload(self, blob: Blob[T], name: str | None = None) -> None:
         """Uploads a blob to the storage
 
         Args:
             blob: The blob to upload
+            name: The name of the blob
         """
-        self.upload_blob(blob.name, blob.content, blob.metadata, blob.content_type)
+        self.upload_blob(name or blob.name, blob.content, blob.metadata, blob.content_type)
 
     @abstractmethod
     def upload_blob(self, key: str, data: bytes, metadata: T | None = None, content_type: str | None = None) -> None:

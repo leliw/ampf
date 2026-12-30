@@ -2,6 +2,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import Any
+from warnings import deprecated
 
 from pydantic import BaseModel
 
@@ -156,6 +157,7 @@ class BaseAsyncFactory(ABC):
             definition = self._type_to_collection_defs[collection_name_or_type]
         return self.create_collection(definition)
 
+    @deprecated("Use download() method instead")
     async def download_blob(self, blob_location: BlobLocation) -> Blob:
         """Downloads a blob from the specified file location.
 
@@ -172,6 +174,7 @@ class BaseAsyncFactory(ABC):
             _log.warning("Error downloading blob: %s", blob_location.name)
             raise
 
+    @deprecated("Use upload() method instead")
     async def upload_blob(self, blob_location: BlobLocation, blob: Blob) -> None:
         """Uploads a blob to the specified file location.
 
@@ -182,14 +185,79 @@ class BaseAsyncFactory(ABC):
         bs = self.create_blob_storage("", bucket_name=blob_location.bucket)
         await bs.upload_async(blob)
 
-    async def delete_blob(self, blob_location: BlobLocation) -> None:
+    async def delete_blob(
+        self, blob_location: BlobLocation | None = None, bucket_name: str | None = None, blob_name: str | None = None
+    ) -> None:
         """Deletes a blob from the specified file location.
 
         Args:
             blob_location: The location of the file to delete.
+            bucket_name: The name of the bucket to delete the blob from.
+            blob_name: The name of the blob to delete.
         """
-        bs = self.create_blob_storage("", bucket_name=blob_location.bucket)
-        await bs.delete_async(blob_location.name)
+        if blob_location and bucket_name:
+            raise ValueError("Cannot specify both blob_location and bucket_name")
+        if blob_location:
+            bucket_name = blob_location.bucket
+        if blob_location and blob_name:
+            raise ValueError("Cannot specify both blob_location and blob_name")
+        if blob_location:
+            blob_name = blob_location.name
+        if not blob_name:
+            raise ValueError("Blob name must be specified either in blob_location or as blob_name")
+        bs = self.create_blob_storage("", bucket_name=bucket_name)
+        await bs.delete_async(blob_name)
+
+    async def upload(
+        self, blob: Blob, blob_location: BlobLocation | None = None, bucket_name: str | None = None
+    ) -> None:
+        """Uploads a blob to the specified file location.
+
+        Args:
+            blob: The blob to save.
+            blob_location: The location to save the blob.
+            bucket_name: The name of the bucket to save the blob.
+        """
+        if blob_location and bucket_name:
+            raise ValueError("Cannot specify both blob_location and bucket_name")
+        if blob_location:
+            bucket_name = blob_location.bucket
+            blob_name = blob_location.name
+        else:
+            blob_name = None
+        bs = self.create_blob_storage("", bucket_name=bucket_name)
+        if blob_name:
+            blob = Blob(name=blob_name, content=blob.content, metadata=blob.metadata, content_type=blob.content_type)
+        await bs.upload_async(blob)
+
+    async def download(
+        self, blob_location: BlobLocation | None = None, bucket_name: str | None = None, blob_name: str | None = None
+    ) -> Blob:
+        """Downloads a blob from the specified file location.
+
+        Args:
+            blob_location: The location of the file to load.
+            bucket_name: The name of the bucket to load the blob from.
+            blob_name: The name of the blob to load.
+        Returns:
+            Blob: The loaded blob.
+        """
+        if blob_location and bucket_name:
+            raise ValueError("Cannot specify both blob_location and bucket_name")
+        if blob_location:
+            bucket_name = blob_location.bucket
+        if blob_location and blob_name:
+            raise ValueError("Cannot specify both blob_location and blob_name")
+        if blob_location:
+            blob_name = blob_location.name
+        if not blob_name:
+            raise ValueError("Blob name must be specified either in blob_location or as blob_name")
+        try:
+            bs = self.create_blob_storage("", bucket_name=bucket_name)
+            return await bs.download_async(blob_name)
+        except KeyNotExistsException:
+            _log.warning("Error downloading blob: %s", blob_name)
+            raise
 
     def create_topic(self, topic_id: str) -> BaseTopic[BaseModel]:
         """Creates a topic (object sender to publish messages to it).
