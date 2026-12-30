@@ -53,6 +53,17 @@ def test_blob_from_file():
     # Then: Content type is correct
     assert blob.name == "test.txt"
     assert blob.content == b"This is the test file."
+    assert blob.metadata.filename == "test.txt"
+    assert blob.metadata.content_type == "text/plain"
+
+
+def test_blob_from_file_with_name():
+    # When: Create from file
+    blob = Blob.from_file(Path("./tests/data/test.txt"), name="test2.txt")
+    # Then: Content type is correct
+    assert blob.name == "test2.txt"
+    assert blob.content == b"This is the test file."
+    assert blob.metadata.filename == "test.txt"
     assert blob.metadata.content_type == "text/plain"
 
 

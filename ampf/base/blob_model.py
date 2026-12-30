@@ -171,8 +171,8 @@ class Blob[T: BaseBlobMetadata]:
         )
 
     @classmethod
-    def from_file(cls, path: Path, metadata: T = empty_blob_metadata) -> "Blob[T]":
-        return cls.create(BlobCreate.from_file(path, metadata))
+    def from_file(cls, path: Path, metadata: T = empty_blob_metadata, name: str | None = None) -> "Blob[T]":
+        return cls.create(BlobCreate.from_file(path, metadata, name=name))
 
     @classmethod
     def from_upload_file(cls, file: UploadFile, metadata: T = empty_blob_metadata) -> "Blob[T]":
