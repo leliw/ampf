@@ -2,6 +2,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from json import JSONDecodeError
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 from httpx2 import URL, Response
@@ -9,6 +10,7 @@ from pydantic import BaseModel
 
 from ampf.base.base_async_factory import BaseAsyncFactory
 from ampf.base.base_push_emulator import BasePushEmulator
+from ampf.mimetypes import get_content_type
 from ampf.testing.req_resp_push_emulator import ReqRespPushEmulator
 
 
@@ -48,9 +50,15 @@ class ApiTestClient(TestClient):
         if "json" in kwargs and isinstance(kwargs["json"], BaseModel):
             kwargs["json"] = kwargs["json"].model_dump(mode="json", include=kwargs["json"].model_fields_set)
         if "data" in kwargs and isinstance(kwargs["data"], BaseModel):
-            kwargs["data"] = kwargs["data"].model_dump_json(include=kwargs["data"].model_fields_set)
+            kwargs["data"] = kwargs["data"].model_dump(mode="json", include=kwargs["data"].model_fields_set)
+        if "file" in kwargs and isinstance(kwargs["file"], Path):
+            kwargs["files"] = self.read_request_file(kwargs.pop("file"))
+        if "file" in kwargs and kwargs["file"] is None:
+            kwargs.pop("file")
 
-    def post(self, url: str | URL | Path, status_code: int | None = None, **kwargs) -> Response:
+    def post(
+        self, url: str | URL | Path, status_code: int | None = None, **kwargs
+    ) -> Response:
         if isinstance(url, Path):
             url = str(url)
         self._prepare_parameters(kwargs)
@@ -58,15 +66,15 @@ class ApiTestClient(TestClient):
         self._assert_response(response, status_code)
         return response
 
-    def post_typed[T: BaseModel](self, url: str | URL | Path, status_code: int, ret_clazz: type[T], **kwargs) -> T:
-        response = self.post(url, status_code=status_code, **kwargs)
+    def post_typed[T: BaseModel](self, url: str | URL | Path, status_code: int, ret_clazz: type[T], file: Path | None = None, **kwargs) -> T:
+        response = self.post(url, status_code=status_code, file=file, **kwargs)
         resp = response.json()
         return ret_clazz.model_validate(resp)
 
     def post_typed_list[T: BaseModel](
-        self, url: str | URL | Path, status_code: int, ret_clazz: type[T], **kwargs
+        self, url: str | URL | Path, status_code: int, ret_clazz: type[T], file: Path | None = None, **kwargs, 
     ) -> list[T]:
-        response = self.post(url, status_code=status_code, **kwargs)
+        response = self.post(url, status_code=status_code, file=file, **kwargs)
         resp = response.json()
         if not isinstance(resp, list):
             raise TypeError("Response is not a list")
@@ -138,3 +146,11 @@ class ApiTestClient(TestClient):
         emulator = ReqRespPushEmulator(subscription, req_clazz, resp_mapper)
         with emulator.run_push_emulator(self, endpoint_url) as emu:
             yield emu
+
+    @staticmethod
+    def read_request_file(file_path: Path) -> dict[str, Any]:
+        file_name = file_path.name
+        content_type = get_content_type(file_name)
+        with open(file_path, "rb") as file:
+            file_content = file.read()
+        return {"file": (file_name, file_content, content_type)}

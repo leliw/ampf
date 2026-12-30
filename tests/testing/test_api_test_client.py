@@ -1,7 +1,8 @@
 from pathlib import Path
+from typing import Annotated
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Form, UploadFile
 from pydantic import BaseModel
 
 from ampf.testing.api_test_client import ApiTestClient
@@ -38,6 +39,14 @@ def app():
     async def root_post(d: D):
         return d
 
+    @app.post("/file")
+    async def root_post_file(
+        file: UploadFile,
+        name: Annotated[str, Form()],
+        value: Annotated[str | None, Form()] = None,
+    ):
+        return D(name=name, value=value)
+
     @app.post("/list")
     async def list_post(d: D):
         return [d]
@@ -59,7 +68,7 @@ def app():
     @app.get("/topic/message")
     async def get_topic_message():
         return D(name="topic", value="message")
-    
+
     return app
 
 
@@ -148,6 +157,16 @@ def test_post_typed_list(client: ApiTestClient):
     assert ret[0].value == "bar"
 
 
+def test_post_files(client: ApiTestClient, tmp_path: Path):
+    # Given: A file to upload
+    file_path = tmp_path / "test_file.txt"
+    file_path.write_text("This is a test file.")
+    # When: Call the post method with an expected status code
+    client.post("/file", status_code=200, file=file_path, data=D(name="foo", value="bar"))
+    # Then: It is ok
+    assert True
+
+
 def test_put_status(client: ApiTestClient):
     # When: Call the put method with an expected status code
     client.put("/", status_code=200, json=D(name="foo", value="bar"))
@@ -194,6 +213,7 @@ def test_patch_not_set(client: ApiTestClient):
     # Then: value isn't changed
     assert ret.value == "not_set"
 
+
 def test_patch_none_set(client: ApiTestClient):
     # When: Call the put_typed method with optional field set to None
     ret = client.patch_typed("/", status_code=200, ret_clazz=DPatch, json=DPatch(name="foo", value=None))
@@ -219,6 +239,7 @@ def test_get_path_str(client: ApiTestClient):
     assert isinstance(ret, D)
     assert ret.name == "topic"
     assert ret.value == "message"
+
 
 def test_get_path(client: ApiTestClient):
     # When: Call the get_typed method with a Path patch
